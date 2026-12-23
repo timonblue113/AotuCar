@@ -1,0 +1,1944 @@
+<!DOCTYPE html>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AutoRent Pro - Quản Lý Cho Thuê & Theo Dõi Xe (Web Version)</title>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS Client CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f8fafc;
+    }
+    .timeline-table th, .timeline-table td {
+      border: 1px solid #cbd5e1;
+    }
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      background-color: #ffffff;
+      z-index: 10;
+      box-shadow: 2px 0 5px rgba(0,0,0,0.05);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background-color: #94a3b8;
+      border-radius: 4px;
+    }
+    .status-trong { background-color: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+    .status-coc { background-color: #fefce8; color: #854d0e; border-color: #fef08a; }
+    .status-thue { background-color: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
+    .status-baoduong { background-color: #fdf2f8; color: #9d174d; border-color: #fbcfe8; }
+
+    .cell-free { background-color: #f0fdf4; cursor: pointer; }
+    .cell-free:hover { background-color: #dcfce7; }
+    .cell-coc { background-color: #fef08a; color: #713f12; font-weight: bold; }
+    .cell-thue { background-color: #93c5fd; color: #1e3a8a; font-weight: bold; }
+    .cell-baoduong { background-color: #fbcfe8; color: #831843; font-weight: bold; }
+
+    .desk-calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 pb-24">
+
+  <!-- Header Top Bar -->
+  <header id="main-header" class="bg-slate-900 text-white p-3 shadow-md sticky top-0 z-30 flex justify-between items-center transition-colors">
+    <div class="flex items-center space-x-2">
+      <i class="fa-solid fa-car-side text-blue-400 text-xl"></i>
+      <div>
+        <h1 class="font-bold text-base tracking-wide leading-tight">AutoRent <span class="text-blue-400">Pro</span> <span class="text-[10px] bg-blue-600/60 px-1.5 py-0.5 rounded font-mono">v1.0.23 Web</span></h1>
+        <div id="header-trial-badge" class="text-[10px] text-amber-400 font-semibold flex items-center gap-1">
+          <i class="fa-solid fa-clock"></i> <span>Dùng thử 3 ngày</span>
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center space-x-1.5">
+      <button onclick="toggleAuthModal()" id="btn-auth-user" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-2.5 py-1.5 rounded-lg flex items-center gap-1 font-medium transition cursor-pointer">
+        <i class="fa-solid fa-user"></i> <span id="header-user-label">Tài Khoản</span>
+      </button>
+      <button onclick="exportCSV()" title="Xuất Báo Cáo Excel" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-2 py-1.5 rounded-lg flex items-center gap-1 font-medium transition cursor-pointer">
+        <i class="fa-solid fa-file-excel"></i>
+      </button>
+      <button onclick="toggleDataModal()" title="Cài Đặt & Cấu Hình" class="bg-slate-700 hover:bg-slate-600 text-white text-xs px-2 py-1.5 rounded-lg flex items-center gap-1 font-medium transition cursor-pointer">
+        <i class="fa-solid fa-gear"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="p-2 sm:p-4 max-w-[100rem] mx-auto space-y-4">
+
+    <!-- TAB 1: LỊCH TIMELINE & LỊCH BÀN -->
+    <section id="tab-timeline" class="tab-content space-y-3">
+      <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center space-x-2">
+          <button onclick="changeTimelineMonth(-1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center font-bold cursor-pointer">
+            <i class="fa-solid fa-chevron-left"></i>
+          </button>
+          <span id="timeline-month-label" class="font-bold text-base text-slate-800 min-w-[130px] text-center">Tháng --/----</span>
+          <button onclick="changeTimelineMonth(1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center font-bold cursor-pointer">
+            <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div class="bg-slate-100 p-1 rounded-lg flex items-center gap-1 text-xs">
+            <button onclick="setCalendarViewMode('grid')" id="btn-view-grid" class="px-2.5 py-1 rounded-md font-semibold transition bg-white text-blue-600 shadow-sm cursor-pointer">
+              <i class="fa-solid fa-calendar-grid"></i> Lịch Bàn
+            </button>
+            <button onclick="setCalendarViewMode('matrix')" id="btn-view-matrix" class="px-2.5 py-1 rounded-md font-semibold transition text-slate-600 cursor-pointer">
+              <i class="fa-solid fa-table-cells"></i> Ma Trận Xe
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 1: LỊCH BÀN 7 CỘT -->
+      <div id="view-desk-calendar" class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 space-y-2">
+        <div class="desk-calendar-grid text-center font-bold text-xs text-slate-500 pb-2 border-b border-slate-100">
+          <div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div class="text-rose-600">T7</div><div class="text-rose-600">CN</div>
+        </div>
+        <div id="desk-calendar-cells" class="desk-calendar-grid"></div>
+      </div>
+
+      <!-- VIEW 2: MA TRẬN ĐỘI XE -->
+      <div id="view-matrix-calendar" class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden hidden">
+        <div class="p-3 border-b border-slate-100 flex justify-between items-center">
+          <h2 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+            <i class="fa-solid fa-table-list text-blue-600"></i> Ma Trận Theo Đội Xe (Cuộn Ngang)
+          </h2>
+        </div>
+        <div class="overflow-x-auto custom-scrollbar w-full">
+          <table class="w-full text-xs text-center border-collapse timeline-table" id="timeline-table"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: QUẢN LÝ ĐƠN THUÊ -->
+    <section id="tab-orders" class="tab-content hidden space-y-4">
+      <div class="flex justify-between items-center bg-white p-3 rounded-xl shadow-sm border border-slate-200">
+        <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+          <i class="fa-solid fa-file-contract text-blue-600"></i> Danh Sách Đơn Thuê
+        </h2>
+        <button onclick="openBookingModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm cursor-pointer">
+          <i class="fa-solid fa-plus"></i> Tạo Đơn Mới
+        </button>
+      </div>
+
+      <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center gap-2">
+        <div class="relative flex-1 min-w-[200px]">
+          <input type="text" id="order-search" oninput="renderOrdersList()" placeholder="Tìm tên khách, SĐT, xe..." class="w-full text-xs pl-8 pr-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2.5 text-slate-400"></i>
+        </div>
+        <select id="order-filter-status" onchange="renderOrdersList()" class="text-xs p-2 border border-slate-300 rounded-lg bg-white">
+          <option value="ALL">Tất cả trạng thái</option>
+          <option value="Cọc">Đặt Cọc</option>
+          <option value="Đang thuê">Đang Thuê</option>
+          <option value="Hoàn thành">Hoàn Thành</option>
+          <option value="Đã hủy">Đã Hủy</option>
+        </select>
+      </div>
+
+      <div id="orders-list-container" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 3: DASHBOARD DOANH THU -->
+    <section id="tab-dashboard" class="tab-content hidden space-y-4">
+      <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+        <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+          <i class="fa-solid fa-chart-line text-blue-600"></i> Tổng Hợp Kinh Doanh & Lương Tài Xế
+        </h2>
+        <div class="flex items-center space-x-2">
+          <select id="dash-month" onchange="renderDashboard()" class="text-xs p-2 border border-slate-300 rounded-lg font-semibold bg-white">
+            <option value="1">Tháng 1</option><option value="2">Tháng 2</option>
+            <option value="3">Tháng 3</option><option value="4">Tháng 4</option>
+            <option value="5">Tháng 5</option><option value="6">Tháng 6</option>
+            <option value="7">Tháng 7</option><option value="8">Tháng 8</option>
+            <option value="9">Tháng 9</option><option value="10">Tháng 10</option>
+            <option value="11">Tháng 11</option><option value="12">Tháng 12</option>
+          </select>
+          <select id="dash-year" onchange="renderDashboard()" class="text-xs p-2 border border-slate-300 rounded-lg font-semibold bg-white">
+            <option value="2025">2025</option>
+            <option value="2026">2026</option>
+            <option value="2027">2027</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 mb-1">
+            <span class="text-xs font-medium">Doanh Thu</span>
+            <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <i class="fa-solid fa-sack-dollar text-sm"></i>
+            </div>
+          </div>
+          <div id="kpi-doanhthu" class="text-lg font-bold text-emerald-600">0 đ</div>
+        </div>
+
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 mb-1">
+            <span class="text-xs font-medium">Chi Phí & Lương TX</span>
+            <div class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+              <i class="fa-solid fa-hand-holding-dollar text-sm"></i>
+            </div>
+          </div>
+          <div id="kpi-chiphi" class="text-lg font-bold text-rose-600">0 đ</div>
+        </div>
+
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 mb-1">
+            <span class="text-xs font-medium">Lợi Nhuận Ròng</span>
+            <div class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+              <i class="fa-solid fa-chart-pie text-sm"></i>
+            </div>
+          </div>
+          <div id="kpi-loinhuan" class="text-lg font-bold text-blue-600">0 đ</div>
+        </div>
+
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 mb-1">
+            <span class="text-xs font-medium">Biên Lợi Nhuận</span>
+            <div class="w-7 h-7 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
+              <i class="fa-solid fa-percent text-sm"></i>
+            </div>
+          </div>
+          <div id="kpi-bienloinhuan" class="text-lg font-bold text-purple-600">0%</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm lg:col-span-2 space-y-2">
+          <h3 class="font-bold text-xs text-slate-700 flex items-center gap-1.5">
+            <i class="fa-solid fa-chart-column text-blue-600"></i> So Sánh Doanh Thu & Chi Phí Từng Ngày
+          </h3>
+          <div class="h-64 relative">
+            <canvas id="chart-daily"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm space-y-2">
+          <h3 class="font-bold text-xs text-slate-700 flex items-center gap-1.5">
+            <i class="fa-solid fa-chart-pie text-pink-600"></i> Cơ Cấu Chi Phí
+          </h3>
+          <div class="h-64 relative flex items-center justify-center">
+            <canvas id="chart-expense"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-3 border-b border-slate-100 flex justify-between items-center">
+          <h3 class="font-bold text-slate-800 text-xs flex items-center gap-2">
+            <i class="fa-solid fa-car-burst text-amber-600"></i> Hiệu Quả Kinh Doanh Chi Tiết Từng Xe
+          </h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+              <tr>
+                <th class="p-2.5">Tên Xe & Biển Số</th>
+                <th class="p-2.5 text-center">Số Ngày Thuê</th>
+                <th class="p-2.5 text-center">Tỷ Lệ Lấp Đầy</th>
+                <th class="p-2.5 text-right">Doanh Thu</th>
+                <th class="p-2.5 text-right">Chi Phí</th>
+                <th class="p-2.5 text-right">Lợi Nhuận</th>
+              </tr>
+            </thead>
+            <tbody id="vehicle-perf-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: QUẢN LÝ CHI PHÍ -->
+    <section id="tab-expenses" class="tab-content hidden space-y-4">
+      <div class="flex justify-between items-center bg-white p-3 rounded-xl shadow-sm border border-slate-200">
+        <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+          <i class="fa-solid fa-receipt text-rose-600"></i> Quản Lý Chi Phí & Bảo Dưỡng
+        </h2>
+        <button onclick="openExpenseModal()" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm cursor-pointer">
+          <i class="fa-solid fa-plus"></i> Thêm Chi Phí
+        </button>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+              <tr>
+                <th class="p-2.5">Ngày Chi</th>
+                <th class="p-2.5">Loại Chi Phí</th>
+                <th class="p-2.5">Xe Liên Quan</th>
+                <th class="p-2.5 text-right">Số Tiền</th>
+                <th class="p-2.5">Ghi Chú</th>
+                <th class="p-2.5 text-center">Thao Tác</th>
+              </tr>
+            </thead>
+            <tbody id="expenses-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: QUẢN LÝ ĐỘI XE & THEO DÕI XE -->
+    <section id="tab-fleet" class="tab-content hidden space-y-4">
+      <div class="flex justify-between items-center bg-white p-3 rounded-xl shadow-sm border border-slate-200">
+        <div>
+          <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+            <i class="fa-solid fa-warehouse text-blue-600"></i> Đội Xe & Theo Dõi Vận Hành
+          </h2>
+          <p class="text-[11px] text-slate-500">Giám sát ODO, Đăng kiểm, Bảo hiểm & Lịch sử chi phí từng xe</p>
+        </div>
+        <button onclick="openFleetModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm cursor-pointer">
+          <i class="fa-solid fa-plus"></i> Thêm Xe Mới
+        </button>
+      </div>
+
+      <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center gap-2">
+        <div class="relative flex-1 min-w-[180px]">
+          <input type="text" id="fleet-search" oninput="renderFleetList()" placeholder="Tìm xe, biển số, mã GPS..." class="w-full text-xs pl-8 pr-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2.5 text-slate-400"></i>
+        </div>
+        <select id="fleet-filter-status" onchange="renderFleetList()" class="text-xs p-2 border border-slate-300 rounded-lg bg-white">
+          <option value="ALL">Tất cả trạng thái</option>
+          <option value="Sẵn sàng">Sẵn Sàng</option>
+          <option value="Đang thuê">Đang Thuê</option>
+          <option value="Bảo dưỡng">Bảo Dưỡng</option>
+          <option value="Sắp hết hạn">Cảnh Báo Đăng Kiểm / Bảo Hiểm</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3" id="fleet-container"></div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-50 shadow-2xl flex justify-around py-2.5 pointer-events-auto">
+    <button onclick="switchTab('timeline')" id="nav-timeline" class="nav-btn flex flex-col items-center text-blue-600 font-bold text-[11px] px-3 py-1 cursor-pointer pointer-events-auto">
+      <i class="fa-solid fa-calendar-days text-lg mb-0.5"></i>
+      <span>Lịch Xe</span>
+    </button>
+    <button onclick="switchTab('orders')" id="nav-orders" class="nav-btn flex flex-col items-center text-slate-500 font-medium text-[11px] px-3 py-1 cursor-pointer pointer-events-auto">
+      <i class="fa-solid fa-file-contract text-lg mb-0.5"></i>
+      <span>Đơn Thuê</span>
+    </button>
+    <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn flex flex-col items-center text-slate-500 font-medium text-[11px] px-3 py-1 cursor-pointer pointer-events-auto">
+      <i class="fa-solid fa-chart-line text-lg mb-0.5"></i>
+      <span>Báo Cáo</span>
+    </button>
+    <button onclick="switchTab('expenses')" id="nav-expenses" class="nav-btn flex flex-col items-center text-slate-500 font-medium text-[11px] px-3 py-1 cursor-pointer pointer-events-auto">
+      <i class="fa-solid fa-receipt text-lg mb-0.5"></i>
+      <span>Chi Phí</span>
+    </button>
+    <button onclick="switchTab('fleet')" id="nav-fleet" class="nav-btn flex flex-col items-center text-slate-500 font-medium text-[11px] px-3 py-1 cursor-pointer pointer-events-auto">
+      <i class="fa-solid fa-car text-lg mb-0.5"></i>
+      <span>Theo Dõi Xe</span>
+    </button>
+  </nav>
+
+  <!-- MODAL: PAYWALL (SEPAY AUTO-ACTIVATION) -->
+  <div id="modal-paywall" class="fixed inset-0 bg-slate-900/90 z-50 flex items-center justify-center p-3 hidden backdrop-blur-md overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden text-slate-800 border border-amber-200 my-auto">
+      <div class="p-4 sm:p-5 bg-gradient-to-r from-amber-500 to-orange-600 text-white text-center space-y-1.5 relative">
+        <button id="btn-close-paywall" onclick="closePaywallModal()" class="hidden absolute top-3 right-3 text-white/80 hover:text-white text-lg px-2 cursor-pointer" title="Đóng">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+        <div class="w-11 h-11 bg-white/20 rounded-full flex items-center justify-center mx-auto text-xl font-bold">
+          <i class="fa-solid fa-crown text-yellow-200"></i>
+        </div>
+        <h3 id="paywall-title" class="font-extrabold text-base sm:text-lg">Đã Hết 3 Ngày Dùng Thử Miễn Phí!</h3>
+        <p id="paywall-subtitle" class="text-xs text-amber-100">Chuyển khoản qua SePay để tự động kích hoạt tài khoản trong vài giây.</p>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-3.5">
+        <!-- BƯỚC 0: NẾU CHƯA ĐĂNG NHẬP -->
+        <div id="paywall-guest-box" class="hidden space-y-3 text-center bg-amber-50 border border-amber-200 rounded-xl p-4">
+          <div class="text-amber-700 text-xs font-semibold leading-relaxed">
+            <i class="fa-solid fa-circle-info mr-1"></i>
+            Bạn đang dùng chế độ <b>Khách</b>. Vui lòng <b>Đăng nhập</b> hoặc <b>Đăng ký tài khoản</b> để hệ thống SePay tự động kích hoạt đúng tài khoản của bạn sau khi chuyển khoản.
+          </div>
+          <button onclick="openAuthFromPaywall()" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl font-bold text-xs shadow cursor-pointer flex items-center justify-center gap-2">
+            <i class="fa-solid fa-user-plus"></i> Đăng Nhập / Đăng Ký Tài Khoản
+          </button>
+        </div>
+
+        <!-- BƯỚC 1: CHỌN GÓI GIA HẠN -->
+        <div id="paywall-select-box" class="space-y-3">
+          <div id="pkg-monthly" onclick="selectPaywallPackage('monthly')" class="p-3.5 rounded-xl border-2 border-blue-500 bg-blue-50/50 cursor-pointer relative transition hover:shadow-md">
+            <div class="flex justify-between items-center">
+              <div><span class="font-bold text-sm text-slate-900 block">Gói 1 Tháng (30 ngày)</span><span class="text-xs text-slate-500">Gia hạn linh hoạt từng tháng</span></div>
+              <div class="text-right"><span class="font-extrabold text-base text-blue-600">150.000 đ</span><span class="text-[10px] text-slate-400 block">/tháng</span></div>
+            </div>
+          </div>
+
+          <div id="pkg-yearly" onclick="selectPaywallPackage('yearly')" class="p-3.5 rounded-xl border-2 border-slate-200 bg-amber-50/30 cursor-pointer relative transition hover:shadow-md">
+            <span class="absolute -top-2.5 right-3 bg-amber-500 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider">Tiết kiệm 39%</span>
+            <div class="flex justify-between items-center">
+              <div><span class="font-bold text-sm text-slate-900 block">Gói 12 Tháng (365 ngày)</span><span class="text-xs text-slate-500">Chỉ ~91.000đ/tháng</span></div>
+              <div class="text-right"><span class="font-extrabold text-base text-amber-600">1.100.000 đ</span><span class="text-[10px] text-slate-400 block">/năm</span></div>
+            </div>
+          </div>
+
+          <button onclick="startSepayPayment()" id="btn-create-sepay-qr" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white py-3 rounded-xl font-bold text-sm shadow-lg flex items-center justify-center gap-2 cursor-pointer">
+            <i class="fa-solid fa-qrcode text-lg"></i><span>Tạo Mã QR Chuyển Khoản (SePay)</span>
+          </button>
+        </div>
+
+        <!-- BƯỚC 2: HIỂN THỊ QR & CHỜ SEPAY TỰ ĐỘNG KÍCH HOẠT -->
+        <div id="paywall-qr-box" class="hidden space-y-3">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+            <img id="sepay-qr-img" src="" alt="QR Chuyển Khoản SePay" class="w-48 h-48 mx-auto rounded-lg border border-slate-200 bg-white object-contain">
+            <p class="text-[11px] text-slate-500 mt-2">Quét mã QR bằng ứng dụng ngân hàng bất kỳ</p>
+          </div>
+
+          <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-3 space-y-2 text-xs">
+            <div class="flex justify-between items-center">
+              <span class="text-slate-500">Ngân hàng:</span>
+              <span id="sepay-bank-name" class="font-bold text-slate-800">--</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-slate-500">Số tài khoản:</span>
+              <div class="flex items-center gap-1.5">
+                <span id="sepay-acc-number" class="font-bold text-slate-900 font-mono">--</span>
+                <button type="button" onclick="copySepayField('sepay-acc-number')" class="text-blue-600 hover:text-blue-800 text-[11px] bg-white px-1.5 py-0.5 rounded border border-blue-200 cursor-pointer"><i class="fa-regular fa-copy"></i></button>
+              </div>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-slate-500">Chủ tài khoản:</span>
+              <span id="sepay-acc-name" class="font-bold text-slate-800">--</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-slate-500">Số tiền:</span>
+              <span id="sepay-amount" class="font-extrabold text-emerald-700 text-sm">--</span>
+            </div>
+            <div class="flex justify-between items-center pt-1 border-t border-blue-200">
+              <span class="text-slate-600 font-semibold">Nội dung CK *:</span>
+              <div class="flex items-center gap-1.5">
+                <span id="sepay-order-code" class="font-extrabold text-rose-600 font-mono bg-rose-50 px-2 py-0.5 rounded border border-rose-200">--</span>
+                <button type="button" onclick="copySepayField('sepay-order-code')" class="text-blue-600 hover:text-blue-800 text-[11px] bg-white px-1.5 py-0.5 rounded border border-blue-200 cursor-pointer"><i class="fa-regular fa-copy"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-800 flex items-center gap-2">
+            <i class="fa-solid fa-spinner fa-spin text-amber-600 text-sm"></i>
+            <span id="sepay-polling-status">Đang chờ hệ thống SePay xác nhận tự động (5-15 giây sau khi CK)...</span>
+          </div>
+
+          <div class="flex gap-2">
+            <button type="button" onclick="backToPaywallPackages()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 py-2.5 rounded-xl text-xs font-semibold cursor-pointer">Chọn Lại Gói</button>
+            <button type="button" onclick="checkSepayPaymentNow()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-xs font-bold shadow cursor-pointer flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-rotate"></i> Kiểm Tra Ngay
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SUPABASE AUTH -->
+  <div id="modal-auth" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 hidden backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden">
+      <div class="p-4 bg-slate-900 text-white flex justify-between items-center">
+        <h3 class="font-bold text-base flex items-center gap-2"><i class="fa-solid fa-user-lock text-blue-400"></i> Tài Khoản Supabase</h3>
+        <button onclick="toggleAuthModal()" class="text-slate-400 hover:text-white text-lg px-2"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="p-4 space-y-3.5">
+        <div id="auth-signedin-box" class="hidden space-y-3 text-center">
+          <div class="w-12 h-12 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto text-xl font-bold"><i class="fa-solid fa-user-check"></i></div>
+          <div><span class="text-xs text-slate-500 block">Tài khoản Supabase:</span><span id="auth-current-email" class="font-bold text-sm text-slate-900">email@example.com</span></div>
+          <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs text-slate-600">Trạng thái: <span id="auth-current-plan" class="font-bold text-blue-600">Dùng thử 3 ngày</span></div>
+          <button onclick="toggleAuthModal(); openPaywallModal(true);" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 rounded-xl text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-crown"></i> Gia Hạn / Nâng Cấp Gói (SePay)
+          </button>
+          <button onclick="supabaseSignOut()" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold py-2 rounded-xl text-xs mt-1 cursor-pointer">Đăng Xuất</button>
+        </div>
+
+        <div id="auth-form" class="space-y-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Email *</label><input type="email" id="auth-email" required placeholder="name@domain.com" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg"></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Mật khẩu *</label><input type="password" id="auth-password" required minlength="6" placeholder="******" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg"></div>
+          <div class="pt-1 flex gap-2">
+            <button type="button" onclick="handleSupabaseSignIn()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl text-xs font-bold cursor-pointer">Đăng Nhập</button>
+            <button type="button" onclick="handleSupabaseSignUp()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-xs font-bold cursor-pointer">Đăng Ký Mới</button>
+          </div>
+          <p class="text-[10px] text-slate-400 text-center">Đồng bộ dữ liệu độc lập riêng biệt cho từng tài khoản trên Cloud.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: HIGHEST Z-INDEX (Z-70) CUSTOM DIALOG -->
+  <div id="modal-dialog" class="fixed inset-0 bg-black/70 z-[70] flex items-center justify-center p-3 hidden backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden text-center p-5 space-y-4 border border-slate-100">
+      <div id="dialog-icon" class="w-12 h-12 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center mx-auto text-xl">
+        <i class="fa-solid fa-circle-info"></i>
+      </div>
+      <div>
+        <h4 id="dialog-title" class="font-bold text-slate-900 text-base">Thông Báo</h4>
+        <p id="dialog-message" class="text-xs text-slate-500 mt-1">Nội dung thông báo...</p>
+      </div>
+      <div id="dialog-actions" class="flex gap-2 pt-2">
+        <button onclick="closeDialog()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-sm cursor-pointer">Đồng Ý</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CÀI ĐẶT & THẺ MÀU THEME + CÀI ĐẶT NHẮC NHỞ -->
+  <div id="modal-data" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 hidden backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-4 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-2 border-slate-100">
+        <h3 class="font-bold text-slate-800 text-base flex items-center gap-2"><i class="fa-solid fa-sliders text-blue-600"></i> Cài Đặt Giao Diện & Nhắc Nhở</h3>
+        <button onclick="toggleDataModal()" class="text-slate-400 hover:text-slate-600 text-lg px-2"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="bg-blue-50/60 p-3 rounded-xl border border-blue-200 space-y-2 text-xs">
+        <h4 class="font-bold text-blue-900 flex items-center gap-1.5"><i class="fa-solid fa-bell"></i> Cài Đặt Thời Gian Nhắc Nhở</h4>
+        <div class="space-y-1.5">
+          <label class="block font-medium text-slate-700">Nhắc nhở hạn đăng kiểm / bảo hiểm:</label>
+          <select id="setting-reminder-days" onchange="saveNotificationSettings()" class="w-full p-2 border border-slate-300 rounded bg-white text-xs font-semibold">
+            <option value="1">Báo trước 1 ngày</option>
+            <option value="2" selected>Báo trước 2 ngày</option>
+            <option value="3">Báo trước 3 ngày</option>
+            <option value="7">Báo trước 7 ngày</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between pt-1">
+          <span class="font-medium text-slate-700">Báo lịch giờ giao / trả xe:</span>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="setting-handover-alert" checked onchange="saveNotificationSettings()" class="sr-only peer">
+            <div class="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+          </label>
+        </div>
+      </div>
+
+      <div class="space-y-2 text-xs">
+        <label class="block font-bold text-slate-700">Tùy Chỉnh Màu Chủ Đạo (Theme Color):</label>
+        <div class="grid grid-cols-4 gap-2">
+          <button onclick="setAppTheme('slate')" class="p-2.5 rounded-xl border border-slate-300 bg-slate-900 text-white font-bold text-center text-[11px] cursor-pointer">Modern</button>
+          <button onclick="setAppTheme('emerald')" class="p-2.5 rounded-xl border border-emerald-300 bg-emerald-600 text-white font-bold text-center text-[11px] cursor-pointer">Xanh Lá</button>
+          <button onclick="setAppTheme('purple')" class="p-2.5 rounded-xl border border-purple-300 bg-purple-700 text-white font-bold text-center text-[11px] cursor-pointer">Tím VIP</button>
+          <button onclick="setAppTheme('blue')" class="p-2.5 rounded-xl border border-blue-300 bg-blue-600 text-white font-bold text-center text-[11px] cursor-pointer">Xanh Dương</button>
+        </div>
+      </div>
+
+      <div class="space-y-2 text-xs pt-2 border-t border-slate-100">
+        <button onclick="exportJSONBackup()" class="w-full p-3 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl font-bold flex items-center justify-between border border-blue-200 transition cursor-pointer"><span class="flex items-center gap-2"><i class="fa-solid fa-download"></i> Tải File Backup (JSON)</span><i class="fa-solid fa-chevron-right"></i></button>
+        <label class="w-full p-3 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-xl font-bold flex items-center justify-between border border-purple-200 cursor-pointer transition"><span class="flex items-center gap-2"><i class="fa-solid fa-upload"></i> Khôi Phục File (JSON)</span><input type="file" accept=".json" onchange="importJSONBackup(event)" class="hidden"><i class="fa-solid fa-chevron-right"></i></label>
+        <button onclick="loadDemoData()" class="w-full p-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl font-bold flex items-center justify-between border border-emerald-200 transition cursor-pointer"><span class="flex items-center gap-2"><i class="fa-solid fa-wand-magic-sparkles"></i> Nạp Dữ Liệu Mẫu Mới</span><i class="fa-solid fa-chevron-right"></i></button>
+        <button onclick="clearAllData()" class="w-full p-3 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl font-bold flex items-center justify-between border border-rose-200 transition cursor-pointer"><span class="flex items-center gap-2"><i class="fa-solid fa-trash-can"></i> Xóa Sạch Dữ Liệu (Clear All)</span><i class="fa-solid fa-chevron-right"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BOOKING -->
+  <div id="modal-booking" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 hidden backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div class="p-4 bg-slate-900 text-white rounded-t-2xl flex justify-between items-center">
+        <h3 class="font-bold text-base flex items-center gap-2"><i class="fa-solid fa-user-plus text-blue-400"></i> Form Nhận Khách Đặt Xe & Tài Xế</h3>
+        <button onclick="closeBookingModal()" class="text-slate-400 hover:text-white text-lg px-2"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="booking-form" onsubmit="saveBooking(event)" class="p-4 space-y-3.5">
+        <input type="hidden" id="booking-id">
+        <div id="booking-conflict-alert" class="hidden p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-semibold flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation text-base"></i><span>CẢNH BÁO: Trùng lịch với đơn đã có!</span></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Tên Khách Hàng *</label><input type="text" id="booking-customer" list="list-customer-names" onchange="autoFillCustomerInfo()" required placeholder="Nguyễn Văn A" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg"><datalist id="list-customer-names"></datalist></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Số Điện Thoại *</label><input type="tel" id="booking-phone" list="list-customer-phones" required placeholder="0901234567" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg"><datalist id="list-customer-phones"></datalist></div>
+        </div>
+        <div><label class="block text-xs font-semibold text-slate-700 mb-1">Chọn Xe *</label><select id="booking-car" onchange="checkBookingOverlap()" required class="w-full text-xs p-2.5 border border-slate-300 rounded-lg bg-white"></select></div>
+
+        <!-- TÀI XẾ & GỢI Ý (DATALIST) -->
+        <div class="grid grid-cols-3 gap-2 bg-purple-50/60 p-2.5 rounded-xl border border-purple-200">
+          <div>
+            <label class="block text-[11px] font-bold text-purple-900 mb-1">Tên Tài Xế</label>
+            <input type="text" id="booking-driver-name" list="list-driver-names" onchange="autoFillDriverInfo()" placeholder="Tên tài xế..." class="w-full text-xs p-2 border border-purple-300 rounded-lg bg-white">
+            <datalist id="list-driver-names"></datalist>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-purple-900 mb-1">SĐT Tài Xế</label>
+            <input type="tel" id="booking-driver-phone" list="list-driver-phones" placeholder="SĐT tài xế..." class="w-full text-xs p-2 border border-purple-300 rounded-lg bg-white">
+            <datalist id="list-driver-phones"></datalist>
+          </div>
+          <div><label class="block text-[11px] font-bold text-purple-900 mb-1">Lương/Hoa Hồng (đ)</label><input type="number" id="booking-driver-pay" value="0" min="0" step="50000" class="w-full text-xs p-2 border border-purple-300 rounded-lg bg-white font-bold text-purple-700"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 bg-blue-50/50 p-2.5 rounded-xl border border-blue-200">
+          <div><label class="block text-[11px] font-bold text-blue-900 mb-1">Ngày & Giờ Nhận *</label><input type="date" id="booking-start" required onchange="calcBookingTotal(); checkBookingOverlap();" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white mb-1"><input type="time" id="booking-start-time" value="08:00" class="w-full text-xs p-1.5 border border-slate-300 rounded-lg bg-white"></div>
+          <div><label class="block text-[11px] font-bold text-blue-900 mb-1">Ngày & Giờ Trả *</label><input type="date" id="booking-end" required onchange="calcBookingTotal(); checkBookingOverlap();" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white mb-1"><input type="time" id="booking-end-time" value="20:00" class="w-full text-xs p-1.5 border border-slate-300 rounded-lg bg-white"></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs">
+          <div><span class="text-slate-500 block">Số ngày</span><span id="calc-days" class="font-bold text-slate-800 text-sm">1 ngày</span></div>
+          <div><label class="text-slate-500 block mb-0.5">Giá/ngày (đ)</label><input type="number" id="booking-price" required min="0" step="50000" oninput="calcBookingTotal()" class="w-full text-xs p-1.5 border border-slate-300 rounded bg-white"></div>
+          <div><label class="text-slate-500 block mb-0.5">Phụ phí (đ)</label><input type="number" id="booking-extra" value="0" min="0" step="50000" oninput="calcBookingTotal()" class="w-full text-xs p-1.5 border border-slate-300 rounded bg-white"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 bg-blue-50 p-3 rounded-xl border border-blue-200">
+          <div><label class="block text-xs font-semibold text-blue-900 mb-1">Tiền Cọc (đ)</label><input type="number" id="booking-deposit" value="500000" min="0" step="100000" oninput="calcBookingTotal()" class="w-full text-xs p-2 border border-blue-300 rounded-lg font-bold text-blue-700 bg-white"></div>
+          <div><span class="block text-xs font-semibold text-blue-900 mb-1">Tổng Tiền Hợp Đồng</span><span id="calc-total" class="font-extrabold text-blue-700 text-base block mt-1">0 đ</span></div>
+        </div>
+        <div class="bg-amber-50 p-2.5 rounded-xl border border-amber-200 flex justify-between items-center text-xs text-amber-900"><span>Còn phải thu khi trả xe:</span><span id="calc-remaining" class="font-bold text-amber-700 text-sm">0 đ</span></div>
+        <div><label class="block text-xs font-semibold text-slate-700 mb-1">Trạng Thái Đơn *</label><select id="booking-status" required class="w-full text-xs p-2.5 border border-slate-300 rounded-lg bg-white"><option value="Cọc">Đặt Cọc (Chờ giao xe)</option><option value="Đang thuê">Đang Thuê (Đã giao xe)</option><option value="Hoàn thành">Hoàn Thành (Đã trả xe & thu đủ)</option></select></div>
+        <div><label class="block text-xs font-semibold text-slate-700 mb-1">Ghi Chú</label><textarea id="booking-notes" rows="2" placeholder="Ghi chú..." class="w-full text-xs p-2 border border-slate-300 rounded-lg focus:outline-none"></textarea></div>
+        <div class="pt-2 flex gap-2"><button type="button" onclick="closeBookingModal()" class="flex-1 bg-slate-200 text-slate-700 py-2.5 rounded-xl text-xs font-semibold cursor-pointer">Hủy Bỏ</button><button type="submit" id="btn-save-booking" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl text-xs font-bold shadow-md cursor-pointer">Lưu Đơn Thuê</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- SCRIPT LOGIC (SUPABASE DELETE SYNC & DRIVER AUTOCOMPLETE) -->
+  <script>
+    let DEFAULT_SUPABASE_URL = 'https://novloyqzfpsyzgwnbszn.supabase.co';
+    let DEFAULT_SUPABASE_KEY = 'sb_publishable_7FQuxhWDUqa129l1dxmAcQ_9DmVPpld';
+
+    let supabaseClient = null;
+    function initSupabaseClient() {
+      if (window.supabase) {
+        try { supabaseClient = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_KEY); } catch(e) {}
+      }
+    }
+    initSupabaseClient();
+
+    // CẤU HÌNH TÀI KHOẢN NGÂN HÀNG LIÊN KẾT SEPAY (Thay bằng thông tin thật của bạn)
+    const SEPAY_CONFIG = {
+      bankCode: 'MBBank',           // Mã ngân hàng hỗ trợ VietQR SePay (VD: MBBank, Vietcombank, Techcombank, ACB, TPBank, VPBank, BIDV, VietinBank)
+      bankDisplayName: 'MB Bank',   // Tên hiển thị trên giao diện
+      accountNumber: '0946296269',  // Số tài khoản ngân hàng đã liên kết trên SePay
+      accountName: 'BUI VAN UT', // Tên chủ tài khoản (viết hoa không dấu)
+      monthlyPrice: 150000,         // Giá gói 1 tháng (VNĐ)
+      yearlyPrice: 1100000          // Giá gói 12 tháng (VNĐ)
+    };
+
+    const PRODUCT_MONTHLY = 'autorent_sub_monthly';
+    const PRODUCT_YEARLY = 'autorent_sub_yearly';
+    let selectedPaywallPkg = 'monthly';
+    let currentSepayOrderCode = null;
+    let sepayPollTimer = null;
+    let sepayRealtimeChannel = null;
+    let reopenPaywallAfterAuth = false;
+    let calendarViewMode = 'grid';
+
+    const KEY_CARS = 'autorent_cars_v8';
+    const KEY_ORDERS = 'autorent_orders_v8';
+    const KEY_EXPENSES = 'autorent_expenses_v8';
+    const KEY_INIT = 'autorent_init_v8';
+    const KEY_USER_SESSION = 'autorent_user_session_v8';
+    const KEY_THEME = 'autorent_theme_v8';
+    const KEY_NOTIF_SETTINGS = 'autorent_notif_settings_v8';
+
+    const nowObj = new Date();
+    let currentTimelineYear = nowObj.getFullYear();
+    let currentTimelineMonth = nowObj.getMonth() + 1;
+
+    let dailyChart = null;
+    let expenseChart = null;
+
+    function showCustomAlert(title, message, type = 'info', callback = null) {
+      const modal = document.getElementById('modal-dialog');
+      const iconBox = document.getElementById('dialog-icon');
+      document.getElementById('dialog-title').innerText = title;
+      document.getElementById('dialog-message').innerText = message;
+      const actions = document.getElementById('dialog-actions');
+      actions.innerHTML = `<button onclick="closeDialog(); ${callback ? 'if(window.dialogCb){window.dialogCb();}' : ''}" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-sm cursor-pointer">Đồng Ý</button>`;
+      window.dialogCb = callback;
+      modal.classList.remove('hidden');
+    }
+
+    function showCustomConfirm(title, message, onConfirm) {
+      const modal = document.getElementById('modal-dialog');
+      const iconBox = document.getElementById('dialog-icon');
+      document.getElementById('dialog-title').innerText = title;
+      document.getElementById('dialog-message').innerText = message;
+      const actions = document.getElementById('dialog-actions');
+      actions.innerHTML = `
+        <button onclick="closeDialog()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2.5 rounded-xl text-xs cursor-pointer">Hủy</button>
+        <button id="dialog-confirm-yes" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-sm cursor-pointer">Xác Nhận</button>
+      `;
+      document.getElementById('dialog-confirm-yes').onclick = function() { closeDialog(); if (onConfirm) onConfirm(); };
+      modal.classList.remove('hidden');
+    }
+
+    function closeDialog() { document.getElementById('modal-dialog').classList.add('hidden'); }
+
+    const defaultCars = [
+      { id: 'car-1', name: 'Toyota Vios 2023', plate: '30H-123.45', price: 800000, status: 'Sẵn sàng', odoKm: 24500, inspectionDate: '2026-11-20', insuranceDate: '2026-12-15', gpsDevice: 'GPS-VT01' },
+      { id: 'car-2', name: 'Hyundai Accent 2024', plate: '30K-987.65', price: 850000, status: 'Đang thuê', odoKm: 18200, inspectionDate: '2026-04-10', insuranceDate: '2026-05-01', gpsDevice: 'GPS-VT02' }
+    ];
+
+    const defaultOrders = [
+      { id: 'ord-1', customer: 'Trần Văn Mạnh', phone: '0912345678', carId: 'car-1', start: '2026-03-02', end: '2026-03-05', startTime: '08:00', endTime: '20:00', driverName: 'Nguyễn Văn Tài', driverPhone: '0905555444', driverPay: 300000, price: 800000, extra: 0, deposit: 500000, total: 3200000, remaining: 2700000, status: 'Hoàn thành', notes: 'Gửi CCCD' }
+    ];
+
+    function getUserSession() { try { const data = localStorage.getItem(KEY_USER_SESSION); return data ? JSON.parse(data) : null; } catch(e) { return null; } }
+    function saveUserSession(sess) { try { localStorage.setItem(KEY_USER_SESSION, JSON.stringify(sess)); } catch(e) {} }
+
+    function getNotificationSettings() {
+      try { const data = localStorage.getItem(KEY_NOTIF_SETTINGS); return data ? JSON.parse(data) : { daysBefore: 2, handoverAlert: true }; } catch(e) { return { daysBefore: 2, handoverAlert: true }; }
+    }
+    function saveNotificationSettings() {
+      const days = parseInt(document.getElementById('setting-reminder-days').value) || 2;
+      const alertOn = document.getElementById('setting-handover-alert').checked;
+      localStorage.setItem(KEY_NOTIF_SETTINGS, JSON.stringify({ daysBefore: days, handoverAlert: alertOn }));
+      showCustomAlert("Cài Đặt", "Đã lưu thiết lập nhắc nhở thành công!", "success");
+    }
+
+    function checkReminders() {
+      const settings = getNotificationSettings();
+      const cars = getCars();
+      const orders = getOrders();
+      const todayStr = new Date().toISOString().split('T')[0];
+      const todayDate = new Date(todayStr);
+      let alerts = [];
+
+      cars.forEach(car => {
+        if (car.inspectionDate) {
+          const inspDate = new Date(car.inspectionDate);
+          const diffDays = Math.ceil((inspDate - todayDate) / (1000 * 60 * 60 * 24));
+          if (diffDays >= 0 && diffDays <= settings.daysBefore) {
+            alerts.push(`⚠️ Xe ${car.name} (${car.plate}) sắp hết hạn Đăng Kiểm sau ${diffDays} ngày (${car.inspectionDate})!`);
+          }
+        }
+        if (car.insuranceDate) {
+          const insuDate = new Date(car.insuranceDate);
+          const diffDays = Math.ceil((insuDate - todayDate) / (1000 * 60 * 60 * 24));
+          if (diffDays >= 0 && diffDays <= settings.daysBefore) {
+            alerts.push(`⚠️ Xe ${car.name} (${car.plate}) sắp hết hạn Bảo Hiểm sau ${diffDays} ngày (${car.insuranceDate})!`);
+          }
+        }
+      });
+
+      if (settings.handoverAlert) {
+        orders.forEach(o => {
+          const car = cars.find(c => c.id === o.carId) || { name: 'Xe' };
+          if (o.start === todayStr && o.status === 'Cọc') {
+            alerts.push(`🚗 HÔM NAY giao xe ${car.name} cho khách ${o.customer} (${o.startTime || '08:00'})!`);
+          }
+          if (o.end === todayStr && o.status === 'Đang thuê') {
+            alerts.push(`🔑 HÔM NAY khách ${o.customer} trả xe ${car.name} (${o.endTime || '20:00'})!`);
+          }
+        });
+      }
+
+      if (alerts.length > 0) {
+        setTimeout(() => { showCustomAlert("🔔 Nhắc Nhở Quan Trọng", alerts.join("\n\n"), "info"); }, 1200);
+      }
+    }
+
+    function getCars() { try { const data = localStorage.getItem(KEY_CARS); return data !== null ? JSON.parse(data) : defaultCars; } catch(e) { return defaultCars; } }
+    function saveCars(cars) { localStorage.setItem(KEY_CARS, JSON.stringify(cars)); syncToSupabaseAsync('cars', cars); }
+    async function deleteCarFromCloud(carId) {
+      let cars = getCars().filter(c => c.id !== carId); saveCars(cars);
+      const session = getUserSession();
+      if (supabaseClient && session && session.email && session.email !== 'khach@autorent.pro') {
+        try { await supabaseClient.from('cars').delete().eq('id', carId).eq('user_email', session.email); } catch(e) {}
+      }
+    }
+
+    function getOrders() { try { const data = localStorage.getItem(KEY_ORDERS); return data !== null ? JSON.parse(data) : defaultOrders; } catch(e) { return defaultOrders; } }
+    function saveOrders(orders) { localStorage.setItem(KEY_ORDERS, JSON.stringify(orders)); syncToSupabaseAsync('orders', orders); }
+    async function deleteOrderFromCloud(orderId) {
+      let orders = getOrders().filter(o => o.id !== orderId); saveOrders(orders);
+      const session = getUserSession();
+      if (supabaseClient && session && session.email && session.email !== 'khach@autorent.pro') {
+        try { await supabaseClient.from('orders').delete().eq('id', orderId).eq('user_email', session.email); } catch(e) {}
+      }
+    }
+
+    function getExpenses() { try { const data = localStorage.getItem(KEY_EXPENSES); return data !== null ? JSON.parse(data) : []; } catch(e) { return []; } }
+    function saveExpenses(exp) { localStorage.setItem(KEY_EXPENSES, JSON.stringify(exp)); syncToSupabaseAsync('expenses', exp); }
+    async function deleteExpenseFromCloud(expId) {
+      let exp = getExpenses().filter(e => e.id !== expId); saveExpenses(exp);
+      const session = getUserSession();
+      if (supabaseClient && session && session.email && session.email !== 'khach@autorent.pro') {
+        try { await supabaseClient.from('expenses').delete().eq('id', expId).eq('user_email', session.email); } catch(e) {}
+      }
+    }
+
+    async function syncToSupabaseAsync(table, items) {
+      const session = getUserSession();
+      if (supabaseClient && session && session.email && session.email !== 'khach@autorent.pro') {
+        try {
+          for (let item of items) {
+            let payload = { id: item.id, user_email: session.email };
+            if (table === 'cars') {
+              payload.name = item.name; payload.plate = item.plate; payload.price = item.price; payload.status = item.status;
+              payload.odo_km = item.odoKm; payload.inspection_date = item.inspectionDate; payload.insurance_date = item.insuranceDate; payload.gps_device = item.gpsDevice;
+            } else if (table === 'orders') {
+              payload.customer = item.customer; payload.phone = item.phone; payload.car_id = item.carId; payload.start_date = item.start;
+              payload.end_date = item.end; payload.start_time = item.startTime; payload.end_time = item.endTime;
+              payload.driver_name = item.driverName; payload.driver_phone = item.driverPhone; payload.driver_pay = item.driverPay;
+              payload.price = item.price; payload.extra = item.extra; payload.deposit = item.deposit; payload.total = item.total;
+              payload.remaining = item.remaining; payload.status = item.status; payload.notes = item.notes;
+            } else if (table === 'expenses') {
+              payload.category = item.category; payload.car_id = item.carId; payload.amount = item.amount; payload.expense_date = item.date; payload.notes = item.notes;
+            }
+            await supabaseClient.from(table).upsert(payload);
+          }
+        } catch(e) {}
+      }
+    }
+
+    async function fetchFromSupabaseIfAvailable() {
+      const session = getUserSession();
+      if (supabaseClient && session && session.email && session.email !== 'khach@autorent.pro') {
+        try {
+          const resCars = await supabaseClient.from('cars').select('*').eq('user_email', session.email);
+          if (resCars.data && resCars.data.length > 0) {
+            const mapped = resCars.data.map(d => ({ id: d.id, name: d.name, plate: d.plate, price: d.price, status: d.status, odoKm: d.odo_km, inspectionDate: d.inspection_date, insuranceDate: d.insurance_date, gpsDevice: d.gps_device }));
+            localStorage.setItem(KEY_CARS, JSON.stringify(mapped));
+          }
+          const resOrders = await supabaseClient.from('orders').select('*').eq('user_email', session.email);
+          if (resOrders.data && resOrders.data.length > 0) {
+            const mapped = resOrders.data.map(d => ({ id: d.id, customer: d.customer, phone: d.phone, carId: d.car_id, start: d.start_date, end: d.end_date, startTime: d.start_time, endTime: d.end_time, driverName: d.driver_name, driverPhone: d.driver_phone, driverPay: d.driver_pay || 0, price: d.price, extra: d.extra, deposit: d.deposit, total: d.total, remaining: d.remaining, status: d.status, notes: d.notes }));
+            localStorage.setItem(KEY_ORDERS, JSON.stringify(mapped));
+          }
+          const resExp = await supabaseClient.from('expenses').select('*').eq('user_email', session.email);
+          if (resExp.data && resExp.data.length > 0) {
+            const mapped = resExp.data.map(d => ({ id: d.id, category: d.category, car_id: d.carId, amount: d.amount, date: d.expense_date, notes: d.notes }));
+            localStorage.setItem(KEY_EXPENSES, JSON.stringify(mapped));
+          }
+        } catch(e) {}
+      }
+    }
+
+    function setAppTheme(theme) {
+      localStorage.setItem(KEY_THEME, theme);
+      const header = document.getElementById('main-header');
+      if (theme === 'emerald') header.className = "bg-emerald-800 text-white p-3 shadow-md sticky top-0 z-30 flex justify-between items-center transition-colors";
+      else if (theme === 'purple') header.className = "bg-purple-900 text-white p-3 shadow-md sticky top-0 z-30 flex justify-between items-center transition-colors";
+      else if (theme === 'blue') header.className = "bg-blue-700 text-white p-3 shadow-md sticky top-0 z-30 flex justify-between items-center transition-colors";
+      else header.className = "bg-slate-900 text-white p-3 shadow-md sticky top-0 z-30 flex justify-between items-center transition-colors";
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      const isInitialized = localStorage.getItem(KEY_INIT);
+      if (!isInitialized) {
+        saveCars(defaultCars);
+        saveOrders(defaultOrders);
+        saveExpenses([]);
+        localStorage.setItem(KEY_INIT, 'true');
+
+        saveUserSession({
+          email: 'khach@autorent.pro',
+          createdAt: Date.now(),
+          subscriptionActive: false,
+          subscriptionPlan: null
+        });
+      }
+
+      const savedTheme = localStorage.getItem(KEY_THEME) || 'slate';
+      setAppTheme(savedTheme);
+
+      const savedSettings = getNotificationSettings();
+      if (document.getElementById('setting-reminder-days')) document.getElementById('setting-reminder-days').value = savedSettings.daysBefore;
+      if (document.getElementById('setting-handover-alert')) document.getElementById('setting-handover-alert').checked = savedSettings.handoverAlert;
+
+      if (document.getElementById('dash-month')) document.getElementById('dash-month').value = currentTimelineMonth;
+      if (document.getElementById('dash-year')) document.getElementById('dash-year').value = currentTimelineYear;
+
+      await fetchFromSupabaseIfAvailable();
+      updateCustomerSuggestions();
+      await checkTrialAndSubscriptionSupabase();
+      renderTimeline();
+      checkReminders();
+    });
+
+    function updateCustomerSuggestions() {
+      const orders = getOrders();
+      const namesSet = new Set();
+      const phonesSet = new Set();
+      const driverNamesSet = new Set();
+      const driverPhonesSet = new Set();
+
+      orders.forEach(o => {
+        if (o.customer) namesSet.add(o.customer);
+        if (o.phone) phonesSet.add(o.phone);
+        if (o.driverName) driverNamesSet.add(o.driverName);
+        if (o.driverPhone) driverPhonesSet.add(o.driverPhone);
+      });
+
+      const listNames = document.getElementById('list-customer-names');
+      const listPhones = document.getElementById('list-customer-phones');
+      const listDriverNames = document.getElementById('list-driver-names');
+      const listDriverPhones = document.getElementById('list-driver-phones');
+
+      if (listNames) listNames.innerHTML = Array.from(namesSet).map(name => `<option value="${name}">`).join('');
+      if (listPhones) listPhones.innerHTML = Array.from(phonesSet).map(phone => `<option value="${phone}">`).join('');
+      if (listDriverNames) listDriverNames.innerHTML = Array.from(driverNamesSet).map(name => `<option value="${name}">`).join('');
+      if (listDriverPhones) listDriverPhones.innerHTML = Array.from(driverPhonesSet).map(phone => `<option value="${phone}">`).join('');
+    }
+
+    function autoFillCustomerInfo() {
+      const nameInput = document.getElementById('booking-customer').value.trim();
+      if (!nameInput) return;
+      const orders = getOrders();
+      const matched = orders.find(o => o.customer && o.customer.toLowerCase() === nameInput.toLowerCase());
+      if (matched && matched.phone) {
+        document.getElementById('booking-phone').value = matched.phone;
+      }
+    }
+
+    function autoFillDriverInfo() {
+      const nameInput = document.getElementById('booking-driver-name').value.trim();
+      if (!nameInput) return;
+      const orders = getOrders();
+      const matched = orders.find(o => o.driverName && o.driverName.toLowerCase() === nameInput.toLowerCase());
+      if (matched && matched.driverPhone) {
+        document.getElementById('booking-driver-phone').value = matched.driverPhone;
+      }
+      if (matched && matched.driverPay) {
+        document.getElementById('booking-driver-pay').value = matched.driverPay;
+      }
+    }
+
+    async function checkTrialAndSubscriptionSupabase() {
+      let session = getUserSession();
+      if (!session || !session.email) {
+        session = { email: 'khach@autorent.pro', createdAt: Date.now(), subscriptionActive: false, subscriptionPlan: null, subscriptionExpiresAt: null };
+        saveUserSession(session);
+      }
+
+      if (supabaseClient && session.email && session.email !== 'khach@autorent.pro') {
+        try {
+          const { data } = await supabaseClient.from('profiles').select('*').eq('email', session.email).maybeSingle();
+          if (data) {
+            if (data.trial_started_at) {
+              session.createdAt = new Date(data.trial_started_at).getTime();
+            }
+            session.subscriptionActive = Boolean(data.subscription_active);
+            session.subscriptionPlan = data.subscription_plan || null;
+            session.subscriptionExpiresAt = data.subscription_expires_at || null;
+          } else {
+            const trialStartIso = new Date(session.createdAt || Date.now()).toISOString();
+            await supabaseClient.from('profiles').upsert({
+              id: session.email,
+              email: session.email,
+              trial_started_at: trialStartIso,
+              subscription_active: false,
+              subscription_plan: null
+            });
+          }
+          saveUserSession(session);
+        } catch(e) {}
+      }
+
+      // Kiểm tra hạn gói trả phí nếu đã có subscription_expires_at
+      let isSubValid = Boolean(session.subscriptionActive);
+      if (isSubValid && session.subscriptionExpiresAt) {
+        const expMs = new Date(session.subscriptionExpiresAt).getTime();
+        if (!isNaN(expMs) && expMs <= Date.now()) {
+          isSubValid = false;
+          session.subscriptionActive = false;
+          saveUserSession(session);
+        }
+      }
+
+      const trialDurationMs = 3 * 24 * 60 * 60 * 1000;
+      const elapsed = Date.now() - (session.createdAt || Date.now());
+      const msLeft = trialDurationMs - elapsed;
+      const daysLeft = Math.max(0, Math.ceil(msLeft / (1000 * 3600 * 24)));
+
+      const badge = document.getElementById('header-trial-badge');
+      const userLabel = document.getElementById('header-user-label');
+
+      if (session.email) userLabel.innerText = session.email.split('@')[0];
+
+      if (isSubValid) {
+        const planText = session.subscriptionPlan === 'yearly' ? 'Gói 12 Tháng' : 'Gói 1 Tháng';
+        const expText = session.subscriptionExpiresAt ? ` - HSD ${new Date(session.subscriptionExpiresAt).toLocaleDateString('vi-VN')}` : '';
+        badge.innerHTML = `<i class="fa-solid fa-shield-check text-emerald-400"></i> <span class="text-emerald-400 font-bold">Đã Đăng Ký (${planText}${expText})</span>`;
+        closePaywallModal();
+      } else if (msLeft > 0) {
+        badge.innerHTML = `<i class="fa-solid fa-clock text-amber-400"></i> <span class="text-amber-400 font-bold">Dùng thử 3 ngày (Còn ${daysLeft} ngày)</span>`;
+        closePaywallModal();
+      } else {
+        badge.innerHTML = `<i class="fa-solid fa-lock text-rose-400"></i> <span class="text-rose-400 font-bold">Hết hạn 3 ngày dùng thử</span>`;
+        openPaywallModal(false);
+      }
+    }
+
+    function toggleAuthModal() {
+      const modal = document.getElementById('modal-auth');
+      const session = getUserSession();
+      if (session && session.email && session.email !== 'khach@autorent.pro') {
+        document.getElementById('auth-signedin-box').classList.remove('hidden');
+        document.getElementById('auth-form').classList.add('hidden');
+        document.getElementById('auth-current-email').innerText = session.email;
+        let statusLabel = 'Dùng thử 3 ngày';
+        if (session.subscriptionActive) {
+          const planName = session.subscriptionPlan === 'yearly' ? 'Gói 12 Tháng' : 'Gói 1 Tháng';
+          const expStr = session.subscriptionExpiresAt ? ` (HSD: ${new Date(session.subscriptionExpiresAt).toLocaleDateString('vi-VN')})` : '';
+          statusLabel = `${planName}${expStr}`;
+        } else {
+          const msLeft = (3 * 24 * 60 * 60 * 1000) - (Date.now() - (session.createdAt || Date.now()));
+          if (msLeft <= 0) statusLabel = 'Hết hạn dùng thử (Cần gia hạn)';
+          else statusLabel = `Dùng thử 3 ngày (Còn ${Math.ceil(msLeft / (1000 * 3600 * 24))} ngày)`;
+        }
+        document.getElementById('auth-current-plan').innerText = statusLabel;
+      } else {
+        document.getElementById('auth-signedin-box').classList.add('hidden');
+        document.getElementById('auth-form').classList.remove('hidden');
+      }
+      modal.classList.toggle('hidden');
+    }
+
+    async function handleSupabaseSignUp() {
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      if (!email || !password) { showCustomAlert("Lỗi", "Vui lòng nhập đầy đủ Email và Mật khẩu!", "error"); return; }
+      const nowIso = new Date().toISOString();
+      if (supabaseClient) {
+        try {
+          const { error } = await supabaseClient.auth.signUp({ email, password });
+          if (error) { showCustomAlert("Lỗi Supabase", error.message, "error"); return; }
+          await supabaseClient.from('profiles').upsert({
+            id: email,
+            email: email,
+            trial_started_at: nowIso,
+            subscription_active: false,
+            subscription_plan: null
+          });
+        } catch(err) {}
+      }
+      saveUserSession({ email: email, createdAt: Date.now(), subscriptionActive: false, subscriptionPlan: null, subscriptionExpiresAt: null });
+      toggleAuthModal();
+      await fetchFromSupabaseIfAvailable();
+      await checkTrialAndSubscriptionSupabase();
+      renderTimeline(); renderOrdersList(); renderDashboard(); renderFleetList();
+      if (reopenPaywallAfterAuth) { reopenPaywallAfterAuth = false; openPaywallModal(false); }
+      showCustomAlert("Thành Công", `Đăng ký thành công tài khoản [${email}]! Nhận 3 ngày dùng thử miễn phí.`, "success");
+    }
+
+    async function handleSupabaseSignIn() {
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      if (!email || !password) { showCustomAlert("Lỗi", "Vui lòng nhập đầy đủ Email và Mật khẩu!", "error"); return; }
+      if (supabaseClient) {
+        try {
+          const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+          if (error) { showCustomAlert("Lỗi Đăng Nhập", error.message, "error"); return; }
+        } catch(err) {}
+      }
+      saveUserSession({ email: email, createdAt: Date.now(), subscriptionActive: false, subscriptionPlan: null, subscriptionExpiresAt: null });
+      toggleAuthModal();
+      await fetchFromSupabaseIfAvailable();
+      await checkTrialAndSubscriptionSupabase();
+      renderTimeline(); renderOrdersList(); renderDashboard(); renderFleetList();
+      if (reopenPaywallAfterAuth) {
+        reopenPaywallAfterAuth = false;
+        const sess = getUserSession();
+        if (sess && !sess.subscriptionActive) {
+          const msLeft = (3 * 24 * 60 * 60 * 1000) - (Date.now() - (sess.createdAt || Date.now()));
+          if (msLeft <= 0) openPaywallModal(false);
+        }
+      }
+      showCustomAlert("Thành Công", `Đăng nhập thành công [${email}]! Đã đồng bộ dữ liệu riêng của bạn trên Cloud.`, "success");
+    }
+
+    async function supabaseSignOut() {
+      stopSepayPolling();
+      if (supabaseClient) { try { supabaseClient.auth.signOut(); } catch(e) {} }
+      localStorage.removeItem(KEY_USER_SESSION);
+      localStorage.removeItem(KEY_CARS);
+      localStorage.removeItem(KEY_ORDERS);
+      localStorage.removeItem(KEY_EXPENSES);
+      toggleAuthModal();
+      await checkTrialAndSubscriptionSupabase();
+      renderTimeline(); renderOrdersList(); renderDashboard(); renderFleetList();
+      showCustomAlert("Thông Báo", "Đã đăng xuất tài khoản và xóa bộ nhớ đệm thành công!", "success");
+    }
+
+    function openPaywallModal(allowClose = false) {
+      const modal = document.getElementById('modal-paywall');
+      const closeBtn = document.getElementById('btn-close-paywall');
+      const guestBox = document.getElementById('paywall-guest-box');
+      const selectBox = document.getElementById('paywall-select-box');
+      const qrBox = document.getElementById('paywall-qr-box');
+      const titleEl = document.getElementById('paywall-title');
+
+      if (allowClose) {
+        closeBtn.classList.remove('hidden');
+        titleEl.innerText = 'Gia Hạn / Nâng Cấp AutoRent Pro';
+      } else {
+        closeBtn.classList.add('hidden');
+        titleEl.innerText = 'Đã Hết 3 Ngày Dùng Thử Miễn Phí!';
+      }
+
+      const session = getUserSession();
+      const isLoggedIn = session && session.email && session.email !== 'khach@autorent.pro';
+
+      qrBox.classList.add('hidden');
+      if (!isLoggedIn) {
+        guestBox.classList.remove('hidden');
+        selectBox.classList.add('hidden');
+      } else {
+        guestBox.classList.add('hidden');
+        selectBox.classList.remove('hidden');
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      stopSepayPolling();
+      document.getElementById('modal-paywall').classList.add('hidden');
+    }
+
+    function openAuthFromPaywall() {
+      reopenPaywallAfterAuth = true;
+      document.getElementById('modal-paywall').classList.add('hidden');
+      toggleAuthModal();
+    }
+
+    function backToPaywallPackages() {
+      stopSepayPolling();
+      document.getElementById('paywall-qr-box').classList.add('hidden');
+      document.getElementById('paywall-select-box').classList.remove('hidden');
+    }
+
+    function selectPaywallPackage(pkg) {
+      selectedPaywallPkg = pkg;
+      const mBox = document.getElementById('pkg-monthly');
+      const yBox = document.getElementById('pkg-yearly');
+
+      if (pkg === 'monthly') {
+        mBox.classList.add('border-blue-500', 'bg-blue-50/50'); mBox.classList.remove('border-slate-200');
+        yBox.classList.remove('border-amber-500', 'bg-amber-50/50'); yBox.classList.add('border-slate-200');
+      } else {
+        yBox.classList.add('border-amber-500', 'bg-amber-50/50'); yBox.classList.remove('border-slate-200');
+        mBox.classList.remove('border-blue-500', 'bg-blue-50/50'); mBox.classList.add('border-slate-200');
+      }
+    }
+
+    function generateSepayOrderCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = 'AR';
+      for (let i = 0; i < 8; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return code;
+    }
+
+    async function startSepayPayment() {
+      const session = getUserSession();
+      if (!session || !session.email || session.email === 'khach@autorent.pro') {
+        openAuthFromPaywall();
+        return;
+      }
+
+      if (!supabaseClient) {
+        showCustomAlert("Lỗi Kết Nối", "Không thể kết nối máy chủ Supabase để tạo đơn thanh toán.", "error");
+        return;
+      }
+
+      const btn = document.getElementById('btn-create-sepay-qr');
+      const oldHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Đang tạo mã QR...`;
+
+      try {
+        const plan = selectedPaywallPkg === 'yearly' ? 'yearly' : 'monthly';
+        const amount = plan === 'yearly' ? SEPAY_CONFIG.yearlyPrice : SEPAY_CONFIG.monthlyPrice;
+        const orderCode = generateSepayOrderCode();
+
+        const { error } = await supabaseClient.from('payment_orders').insert({
+          order_code: orderCode,
+          user_email: session.email,
+          plan: plan,
+          amount: amount,
+          status: 'pending'
+        });
+
+        if (error) {
+          showCustomAlert("Lỗi Tạo Đơn", "Không thể tạo đơn thanh toán trên Supabase: " + error.message, "error");
+          return;
+        }
+
+        currentSepayOrderCode = orderCode;
+
+        const qrUrl = `https://qr.sepay.vn/img?acc=${encodeURIComponent(SEPAY_CONFIG.accountNumber)}&bank=${encodeURIComponent(SEPAY_CONFIG.bankCode)}&amount=${amount}&des=${encodeURIComponent(orderCode)}&template=compact`;
+        document.getElementById('sepay-qr-img').src = qrUrl;
+        document.getElementById('sepay-bank-name').innerText = SEPAY_CONFIG.bankDisplayName;
+        document.getElementById('sepay-acc-number').innerText = SEPAY_CONFIG.accountNumber;
+        document.getElementById('sepay-acc-name').innerText = SEPAY_CONFIG.accountName;
+        document.getElementById('sepay-amount').innerText = amount.toLocaleString('vi-VN') + ' đ';
+        document.getElementById('sepay-order-code').innerText = orderCode;
+
+        document.getElementById('paywall-select-box').classList.add('hidden');
+        document.getElementById('paywall-qr-box').classList.remove('hidden');
+
+        startSepayPolling(orderCode);
+      } catch (err) {
+        showCustomAlert("Lỗi", "Đã xảy ra lỗi khi tạo mã QR SePay.", "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+      }
+    }
+
+    function startSepayPolling(orderCode) {
+      stopSepayPolling();
+      sepayPollTimer = setInterval(() => {
+        checkSepayOrderStatus(orderCode, false);
+      }, 3000);
+
+      if (supabaseClient) {
+        try {
+          sepayRealtimeChannel = supabaseClient
+            .channel('sepay-order-' + orderCode)
+            .on('postgres_changes', {
+              event: 'UPDATE',
+              schema: 'public',
+              table: 'payment_orders',
+              filter: `order_code=eq.${orderCode}`
+            }, (payload) => {
+              if (payload.new && payload.new.status === 'paid') {
+                handleSepayActivated(payload.new.plan);
+              }
+            })
+            .subscribe();
+        } catch(e) {}
+      }
+    }
+
+    function stopSepayPolling() {
+      if (sepayPollTimer) {
+        clearInterval(sepayPollTimer);
+        sepayPollTimer = null;
+      }
+      if (sepayRealtimeChannel && supabaseClient) {
+        try { supabaseClient.removeChannel(sepayRealtimeChannel); } catch(e) {}
+        sepayRealtimeChannel = null;
+      }
+    }
+
+    async function checkSepayPaymentNow() {
+      if (!currentSepayOrderCode) return;
+      await checkSepayOrderStatus(currentSepayOrderCode, true);
+    }
+
+    async function checkSepayOrderStatus(orderCode, isManual) {
+      if (!supabaseClient || !orderCode) return;
+      try {
+        const { data, error } = await supabaseClient
+          .from('payment_orders')
+          .select('status, plan')
+          .eq('order_code', orderCode)
+          .maybeSingle();
+
+        if (!error && data && data.status === 'paid') {
+          await handleSepayActivated(data.plan);
+          return;
+        }
+
+        if (isManual) {
+          showCustomAlert("Chưa Nhận Được Tiền", "Hệ thống chưa ghi nhận giao dịch cho mã [" + orderCode + "]. Vui lòng kiểm tra lại nội dung chuyển khoản hoặc đợi thêm vài giây.", "info");
+        }
+      } catch(e) {}
+    }
+
+    async function handleSepayActivated(plan) {
+      stopSepayPolling();
+      await checkTrialAndSubscriptionSupabase();
+      const planLabel = plan === 'yearly' ? 'Gói 12 Tháng' : 'Gói 1 Tháng';
+      showCustomAlert("Kích Hoạt Thành Công!", `SePay đã xác nhận thanh toán. Tài khoản của bạn đã được kích hoạt ${planLabel} tự động!`, "success");
+    }
+
+    function copySepayField(elementId) {
+      const text = document.getElementById(elementId)?.innerText || '';
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showCustomAlert("Đã Sao Chép", `Đã sao chép [${text}] vào bộ nhớ tạm.`, "success");
+        });
+      } else {
+        showCustomAlert("Sao Chép", `Nội dung: ${text}`, "info");
+      }
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('text-blue-600', 'font-bold');
+        btn.classList.add('text-slate-500', 'font-medium');
+      });
+      const activeNav = document.getElementById(`nav-${tabId}`);
+      if (activeNav) {
+        activeNav.classList.remove('text-slate-500', 'font-medium');
+        activeNav.classList.add('text-blue-600', 'font-bold');
+      }
+
+      if (tabId === 'timeline') renderTimeline();
+      if (tabId === 'orders') renderOrdersList();
+      if (tabId === 'dashboard') renderDashboard();
+      if (tabId === 'expenses') renderExpensesList();
+      if (tabId === 'fleet') renderFleetList();
+    }
+
+    function changeTimelineMonth(delta) {
+      currentTimelineMonth += delta;
+      if (currentTimelineMonth < 1) { currentTimelineMonth = 12; currentTimelineYear--; }
+      if (currentTimelineMonth > 12) { currentTimelineMonth = 1; currentTimelineYear++; }
+      renderTimeline();
+    }
+
+    function setCalendarViewMode(mode) {
+      calendarViewMode = mode;
+      const bGrid = document.getElementById('btn-view-grid');
+      const bMatrix = document.getElementById('btn-view-matrix');
+      const vGrid = document.getElementById('view-desk-calendar');
+      const vMatrix = document.getElementById('view-matrix-calendar');
+
+      if (mode === 'grid') {
+        bGrid.className = "px-2.5 py-1 rounded-md font-semibold transition bg-white text-blue-600 shadow-sm cursor-pointer";
+        bMatrix.className = "px-2.5 py-1 rounded-md font-semibold transition text-slate-600 cursor-pointer";
+        vGrid.classList.remove('hidden');
+        vMatrix.classList.add('hidden');
+      } else {
+        bMatrix.className = "px-2.5 py-1 rounded-md font-semibold transition bg-white text-blue-600 shadow-sm cursor-pointer";
+        bGrid.className = "px-2.5 py-1 rounded-md font-semibold transition text-slate-600 cursor-pointer";
+        vMatrix.classList.remove('hidden');
+        vGrid.classList.add('hidden');
+      }
+      renderTimeline();
+    }
+
+    // RENDER LỊCH BÀN VÀ MA TRẬN
+    function renderTimeline() {
+      const monthLabel = document.getElementById('timeline-month-label');
+      monthLabel.innerText = `Tháng ${String(currentTimelineMonth).padStart(2, '0')}/${currentTimelineYear}`;
+
+      const daysInMonth = new Date(currentTimelineYear, currentTimelineMonth, 0).getDate();
+      const firstDayIndex = new Date(currentTimelineYear, currentTimelineMonth - 1, 1).getDay();
+      const paddingDays = firstDayIndex === 0 ? 6 : firstDayIndex - 1;
+
+      const cars = getCars();
+      const orders = getOrders().filter(o => o.status !== 'Đã hủy');
+
+      // 1. LỊCH BÀN 7 CỘT
+      const deskCells = document.getElementById('desk-calendar-cells');
+      if (deskCells) {
+        let gridHTML = '';
+        for (let p = 0; p < paddingDays; p++) {
+          gridHTML += `<div class="bg-slate-100/50 rounded-lg h-20 border border-slate-100"></div>`;
+        }
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const currentDayStr = `${currentTimelineYear}-${String(currentTimelineMonth).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+          const dayOrders = orders.filter(o => currentDayStr >= o.start && currentDayStr <= o.end);
+
+          let badgeHTML = '';
+          dayOrders.slice(0, 3).forEach(o => {
+            const car = cars.find(c => c.id === o.carId) || { name: 'Xe' };
+            let bClass = 'bg-yellow-100 text-yellow-800 border-yellow-300';
+            if (o.status === 'Đang thuê') bClass = 'bg-blue-100 text-blue-800 border-blue-300';
+            if (o.status === 'Hoàn thành') bClass = 'bg-emerald-100 text-emerald-800 border-emerald-300';
+
+            badgeHTML += `<div onclick="openBookingModal('${o.id}')" class="truncate text-[9px] px-1 py-0.5 rounded border ${bClass} font-medium mt-0.5 cursor-pointer">
+              ${car.name.split(' ')[0]}: ${o.customer}
+            </div>`;
+          });
+
+          if (dayOrders.length > 3) {
+            badgeHTML += `<div class="text-[9px] text-slate-400 font-bold mt-0.5">+${dayOrders.length - 3} đơn</div>`;
+          }
+
+          const isToday = (currentDayStr === new Date().toISOString().split('T')[0]);
+
+          gridHTML += `<div class="bg-white rounded-lg p-1.5 min-h-[75px] border ${isToday ? 'border-blue-500 ring-1 ring-blue-500 bg-blue-50/20' : 'border-slate-200'} flex flex-col justify-between">
+            <div class="flex justify-between items-center">
+              <span class="font-bold text-xs ${isToday ? 'text-blue-600 bg-blue-100 px-1.5 py-0.5 rounded-full' : 'text-slate-700'}">${day}</span>
+              <button onclick="quickBookFromTimeline(null, '${currentDayStr}')" class="text-[10px] text-slate-400 hover:text-blue-600 font-bold px-1 cursor-pointer" title="Nhận khách ngày ${day}">+</button>
+            </div>
+            <div class="space-y-0.5">${badgeHTML}</div>
+          </div>`;
+        }
+        deskCells.innerHTML = gridHTML;
+      }
+
+      // 2. MA TRẬN ĐỘI XE
+      const table = document.getElementById('timeline-table');
+      if (table) {
+        table.innerHTML = '';
+        if (cars.length === 0) {
+          table.innerHTML = `<tr><td class="p-8 text-center text-slate-400">Chưa có xe nào. Bấm "Thêm Xe Mới"!</td></tr>`;
+          return;
+        }
+
+        let headerHTML = `<thead><tr class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200"><th class="p-2 sticky-col text-left min-w-[130px] z-20">Đội Xe (${cars.length})</th>`;
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dayOfWeek = new Date(currentTimelineYear, currentTimelineMonth - 1, day).getDay();
+          const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
+          headerHTML += `<th class="p-1 min-w-[32px] sm:min-w-[36px] ${isWeekend ? 'bg-slate-200 text-rose-600' : ''}">
+            <div class="text-[9px] text-slate-400 font-normal">${['CN','T2','T3','T4','T5','T6','T7'][dayOfWeek]}</div>
+            <div class="text-[11px] font-bold">${day}</div>
+          </th>`;
+        }
+        headerHTML += `</tr></thead><tbody class="divide-y divide-slate-200 bg-white">`;
+
+        cars.forEach(car => {
+          headerHTML += `<tr><td onclick="openVehicleDetailModal('${car.id}')" class="p-2 sticky-col text-left font-semibold text-slate-800 bg-white z-10 border-r border-slate-200 cursor-pointer hover:text-blue-600"><div class="truncate max-w-[120px]">${car.name}</div><div class="text-[10px] text-slate-400 font-mono">${car.plate}</div></td>`;
+          for (let day = 1; day <= daysInMonth; day++) {
+            const currentDayStr = `${currentTimelineYear}-${String(currentTimelineMonth).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+            const matchedOrder = orders.find(o => o.carId === car.id && currentDayStr >= o.start && currentDayStr <= o.end);
+            if (matchedOrder) {
+              let cellClass = matchedOrder.status === 'Đang thuê' ? 'cell-thue' : (matchedOrder.status === 'Hoàn thành' ? 'cell-thue' : 'cell-coc');
+              headerHTML += `<td onclick="openBookingModal('${matchedOrder.id}')" class="p-1 text-[10px] border ${cellClass} transition cursor-pointer" title="Khách: ${matchedOrder.customer}">${matchedOrder.status === 'Đang thuê' ? 'Thuê' : 'Cọc'}</td>`;
+            } else {
+              headerHTML += `<td onclick="quickBookFromTimeline('${car.id}', '${currentDayStr}')" class="p-1 text-[10px] cell-free border transition cursor-pointer">+</td>`;
+            }
+          }
+          headerHTML += `</tr>`;
+        });
+        table.innerHTML = headerHTML + `</tbody>`;
+      }
+    }
+
+    function quickBookFromTimeline(carId, startDateStr) {
+      const startObj = new Date(startDateStr);
+      startObj.setDate(startObj.getDate() + 1);
+      const endDateStr = startObj.toISOString().split('T')[0];
+      openBookingModal(null, carId, startDateStr, endDateStr);
+    }
+
+    function openBookingModal(orderId = null, defaultCarId = null, defaultStart = null, defaultEnd = null) {
+      const modal = document.getElementById('modal-booking');
+      document.getElementById('booking-form').reset();
+      updateCustomerSuggestions();
+
+      const cars = getCars();
+      const carSelect = document.getElementById('booking-car');
+      carSelect.innerHTML = cars.map(c => `<option value="${c.id}">${c.name} (${c.plate}) - ${c.price.toLocaleString()}đ/ngày</option>`).join('');
+
+      const today = new Date().toISOString().split('T')[0];
+      const tomorrowObj = new Date(); tomorrowObj.setDate(tomorrowObj.getDate() + 1);
+      const tomorrow = tomorrowObj.toISOString().split('T')[0];
+
+      if (orderId) {
+        const orders = getOrders();
+        const order = orders.find(o => o.id === orderId);
+        if (order) {
+          document.getElementById('booking-id').value = order.id;
+          document.getElementById('booking-customer').value = order.customer;
+          document.getElementById('booking-phone').value = order.phone;
+          document.getElementById('booking-car').value = order.carId;
+          document.getElementById('booking-start').value = order.start;
+          document.getElementById('booking-end').value = order.end;
+          document.getElementById('booking-start-time').value = order.startTime || '08:00';
+          document.getElementById('booking-end-time').value = order.endTime || '20:00';
+          document.getElementById('booking-driver-name').value = order.driverName || '';
+          document.getElementById('booking-driver-phone').value = order.driverPhone || '';
+          document.getElementById('booking-driver-pay').value = order.driverPay || 0;
+          document.getElementById('booking-price').value = order.price;
+          document.getElementById('booking-extra').value = order.extra || 0;
+          document.getElementById('booking-deposit').value = order.deposit;
+          document.getElementById('booking-status').value = order.status;
+          document.getElementById('booking-notes').value = order.notes || '';
+        }
+      } else {
+        document.getElementById('booking-id').value = '';
+        if (defaultCarId) carSelect.value = defaultCarId;
+        document.getElementById('booking-start').value = defaultStart || today;
+        document.getElementById('booking-end').value = defaultEnd || tomorrow;
+        document.getElementById('booking-start-time').value = '08:00';
+        document.getElementById('booking-end-time').value = '20:00';
+        document.getElementById('booking-driver-name').value = '';
+        document.getElementById('booking-driver-phone').value = '';
+        document.getElementById('booking-driver-pay').value = 0;
+        const selectedCar = cars.find(c => c.id === carSelect.value);
+        if (selectedCar) document.getElementById('booking-price').value = selectedCar.price;
+      }
+
+      calcBookingTotal();
+      checkBookingOverlap();
+      modal.classList.remove('hidden');
+    }
+
+    function closeBookingModal() { document.getElementById('modal-booking').classList.add('hidden'); }
+
+    function calcBookingTotal() {
+      const carId = document.getElementById('booking-car').value;
+      const cars = getCars();
+      const car = cars.find(c => c.id === carId);
+
+      const start = document.getElementById('booking-start').value;
+      const end = document.getElementById('booking-end').value;
+      let price = parseFloat(document.getElementById('booking-price').value) || (car ? car.price : 0);
+      let extra = parseFloat(document.getElementById('booking-extra').value) || 0;
+      let deposit = parseFloat(document.getElementById('booking-deposit').value) || 0;
+
+      let days = 1;
+      if (start && end) {
+        days = Math.max(1, Math.ceil((new Date(end) - new Date(start)) / (1000 * 60 * 60 * 24)));
+      }
+
+      const total = (days * price) + extra;
+      const remaining = Math.max(0, total - deposit);
+
+      document.getElementById('calc-days').innerText = `${days} ngày`;
+      document.getElementById('calc-total').innerText = `${total.toLocaleString()} đ`;
+      document.getElementById('calc-remaining').innerText = `${remaining.toLocaleString()} đ`;
+    }
+
+    function checkBookingOverlap() {
+      const currentOrderId = document.getElementById('booking-id').value;
+      const carId = document.getElementById('booking-car').value;
+      const start = document.getElementById('booking-start').value;
+      const end = document.getElementById('booking-end').value;
+      const alertBanner = document.getElementById('booking-conflict-alert');
+      const saveBtn = document.getElementById('btn-save-booking');
+
+      if (!carId || !start || !end) { alertBanner.classList.add('hidden'); saveBtn.disabled = false; return false; }
+      const orders = getOrders().filter(o => o.status !== 'Đã hủy' && o.id !== currentOrderId && o.carId === carId);
+      const hasConflict = orders.some(o => (start <= o.end && end >= o.start));
+
+      if (hasConflict) {
+        alertBanner.classList.remove('hidden'); saveBtn.disabled = true; saveBtn.classList.add('opacity-50'); return true;
+      } else {
+        alertBanner.classList.add('hidden'); saveBtn.disabled = false; saveBtn.classList.remove('opacity-50'); return false;
+      }
+    }
+
+    function saveBooking(e) {
+      e.preventDefault();
+      if (checkBookingOverlap()) { showCustomAlert("Trùng Lịch", "Cảnh báo: Khoảng ngày bạn chọn đã có đơn đặt!", "error"); return; }
+
+      const orderId = document.getElementById('booking-id').value;
+      const customer = document.getElementById('booking-customer').value;
+      const phone = document.getElementById('booking-phone').value;
+      const carId = document.getElementById('booking-car').value;
+      const start = document.getElementById('booking-start').value;
+      const end = document.getElementById('booking-end').value;
+      const startTime = document.getElementById('booking-start-time').value || '08:00';
+      const endTime = document.getElementById('booking-end-time').value || '20:00';
+      const driverName = document.getElementById('booking-driver-name').value;
+      const driverPhone = document.getElementById('booking-driver-phone').value;
+      const driverPay = parseFloat(document.getElementById('booking-driver-pay').value) || 0;
+      const price = parseFloat(document.getElementById('booking-price').value) || 0;
+      const extra = parseFloat(document.getElementById('booking-extra').value) || 0;
+      const deposit = parseFloat(document.getElementById('booking-deposit').value) || 0;
+      const status = document.getElementById('booking-status').value;
+      const notes = document.getElementById('booking-notes').value;
+
+      const days = Math.max(1, Math.ceil((new Date(end) - new Date(start)) / (1000 * 60 * 60 * 24)));
+      const total = (days * price) + extra;
+      const remaining = Math.max(0, total - deposit);
+
+      let orders = getOrders();
+      if (orderId) {
+        orders = orders.map(o => o.id === orderId ? { ...o, customer, phone, carId, start, end, startTime, endTime, driverName, driverPhone, driverPay, price, extra, deposit, total, remaining, status, notes } : o);
+      } else {
+        orders.unshift({ id: 'ord-' + Date.now(), customer, phone, carId, start, end, startTime, endTime, driverName, driverPhone, driverPay, price, extra, deposit, total, remaining, status, notes });
+      }
+
+      if (status === 'Đang thuê') {
+        let cars = getCars();
+        cars = cars.map(c => c.id === carId ? { ...c, status: 'Đang thuê' } : c);
+        saveCars(cars);
+      }
+
+      saveOrders(orders);
+      updateCustomerSuggestions();
+      closeBookingModal();
+      renderTimeline(); renderOrdersList(); renderDashboard(); renderFleetList();
+    }
+
+    function updateOrderStatus(orderId, newStatus) {
+      let orders = getOrders();
+      let carToUpdate = null;
+      orders = orders.map(o => {
+        if (o.id === orderId) {
+          carToUpdate = o.carId;
+          const updated = { ...o, status: newStatus };
+          if (newStatus === 'Hoàn thành') updated.remaining = 0;
+          return updated;
+        }
+        return o;
+      });
+
+      if (carToUpdate) {
+        let cars = getCars();
+        cars = cars.map(c => {
+          if (c.id === carToUpdate) {
+            if (newStatus === 'Đang thuê') return { ...c, status: 'Đang thuê' };
+            if (newStatus === 'Hoàn thành') return { ...c, status: 'Sẵn sàng' };
+          }
+          return c;
+        });
+        saveCars(cars);
+      }
+      saveOrders(orders);
+      renderOrdersList(); renderTimeline(); renderDashboard(); renderFleetList();
+    }
+
+    function deleteOrder(orderId) {
+      showCustomConfirm("Xác Nhận", "Bạn có chắc chắn muốn xóa đơn thuê này?", () => {
+        deleteOrderFromCloud(orderId);
+        renderOrdersList(); renderTimeline(); renderDashboard();
+      });
+    }
+
+    function renderOrdersList() {
+      const search = document.getElementById('order-search').value.toLowerCase();
+      const statusFilter = document.getElementById('order-filter-status').value;
+      const cars = getCars();
+      let orders = getOrders();
+      if (statusFilter !== 'ALL') orders = orders.filter(o => o.status === statusFilter);
+      if (search) {
+        orders = orders.filter(o => {
+          const car = cars.find(c => c.id === o.carId);
+          return o.customer.toLowerCase().includes(search) || o.phone.includes(search) || (car && car.name.toLowerCase().includes(search));
+        });
+      }
+      const container = document.getElementById('orders-list-container');
+      if (orders.length === 0) { container.innerHTML = `<div class="bg-white p-8 text-center rounded-xl border border-slate-200 text-slate-400 text-xs">Chưa có đơn thuê nào.</div>`; return; }
+
+      container.innerHTML = orders.map(o => {
+        const car = cars.find(c => c.id === o.carId) || { name: 'Xe đã xóa', plate: '---' };
+        let statusBadge = o.status === 'Cọc' ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold status-coc">Đặt Cọc</span>` : (o.status === 'Đang thuê' ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold status-thue">Đang Thuê</span>` : `<span class="px-2 py-0.5 rounded text-[10px] font-bold status-trong">Hoàn Thành</span>`);
+
+        let driverInfo = o.driverName ? `<div class="text-[11px] text-purple-700 font-medium"><i class="fa-solid fa-id-card"></i> Tài xế: ${o.driverName} (${o.driverPhone || 'Chưa có SĐT'}) - Lương: ${(o.driverPay || 0).toLocaleString()}đ</div>` : '';
+
+        return `<div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm space-y-2">
+          <div class="flex justify-between items-start">
+            <div>
+              <div class="font-bold text-slate-900 text-sm flex items-center gap-2"><span>${o.customer}</span><span class="text-xs text-blue-600 font-normal"><i class="fa-solid fa-phone"></i> ${o.phone}</span></div>
+              <div class="text-xs font-semibold text-slate-700 mt-0.5"><i class="fa-solid fa-car text-slate-400"></i> ${car.name} <span class="text-slate-400 font-mono">(${car.plate})</span></div>
+            </div>
+            <div>${statusBadge}</div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-2 rounded-lg text-slate-600">
+            <div><i class="fa-regular fa-calendar-check text-emerald-600"></i> Nhận: <span class="font-medium text-slate-800">${o.start} (${o.startTime || '08:00'})</span></div>
+            <div><i class="fa-regular fa-calendar-xmark text-rose-600"></i> Trả: <span class="font-medium text-slate-800">${o.end} (${o.endTime || '20:00'})</span></div>
+            <div>Tổng tiền: <span class="font-bold text-slate-800">${o.total.toLocaleString()}đ</span></div>
+            <div>Cọc: <span class="font-bold text-blue-600">${o.deposit.toLocaleString()}đ</span></div>
+          </div>
+          ${driverInfo}
+          <div class="flex justify-between items-center pt-1 border-t border-slate-100 text-xs">
+            <div>Còn thu: <span class="font-extrabold ${o.remaining > 0 ? 'text-amber-600' : 'text-emerald-600'}">${o.remaining.toLocaleString()}đ</span></div>
+            <div class="flex items-center gap-1.5">
+              ${o.status === 'Cọc' ? `<button onclick="updateOrderStatus('${o.id}', 'Đang thuê')" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer"><i class="fa-solid fa-key"></i> Giao Xe</button>` : ''}
+              ${o.status === 'Đang thuê' ? `<button onclick="updateOrderStatus('${o.id}', 'Hoàn thành')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer"><i class="fa-solid fa-circle-check"></i> Trả Xe</button>` : ''}
+              <button onclick="openBookingModal('${o.id}')" class="bg-slate-100 p-1.5 rounded text-[11px] cursor-pointer"><i class="fa-solid fa-pen"></i></button>
+              <button onclick="deleteOrder('${o.id}')" class="bg-rose-50 text-rose-600 p-1.5 rounded text-[11px] cursor-pointer"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderDashboard() {
+      const month = parseInt(document.getElementById('dash-month').value);
+      const year = parseInt(document.getElementById('dash-year').value);
+      const cars = getCars();
+      const orders = getOrders().filter(o => o.status !== 'Đã hủy');
+      const expenses = getExpenses();
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const monthStr = `${year}-${String(month).padStart(2, '0')}`;
+
+      let totalRevenue = 0, totalExpense = 0;
+      orders.forEach(o => {
+        if (o.start.startsWith(monthStr) || o.end.startsWith(monthStr)) {
+          totalRevenue += o.total;
+          if (o.driverPay) totalExpense += o.driverPay;
+        }
+      });
+      expenses.forEach(e => { if (e.date.startsWith(monthStr)) totalExpense += e.amount; });
+
+      const netProfit = totalRevenue - totalExpense;
+      const profitMargin = totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : 0;
+
+      document.getElementById('kpi-doanhthu').innerText = `${totalRevenue.toLocaleString()} đ`;
+      document.getElementById('kpi-chiphi').innerText = `${totalExpense.toLocaleString()} đ`;
+      document.getElementById('kpi-loinhuan').innerText = `${netProfit.toLocaleString()} đ`;
+      document.getElementById('kpi-bienloinhuan').innerText = `${profitMargin}%`;
+
+      const dailyRevArr = new Array(daysInMonth).fill(0);
+      const dailyExpArr = new Array(daysInMonth).fill(0);
+      orders.forEach(o => {
+        if (o.start.startsWith(monthStr)) {
+          const day = parseInt(o.start.split('-')[2]);
+          if (day >= 1 && day <= daysInMonth) {
+            dailyRevArr[day - 1] += o.total;
+            if (o.driverPay) dailyExpArr[day - 1] += o.driverPay;
+          }
+        }
+      });
+      expenses.forEach(e => { if (e.date.startsWith(monthStr)) { const day = parseInt(e.date.split('-')[2]); if (day >= 1 && day <= daysInMonth) dailyExpArr[day - 1] += e.amount; } });
+
+      const ctxDaily = document.getElementById('chart-daily').getContext('2d');
+      if (dailyChart) dailyChart.destroy();
+      if (typeof Chart !== 'undefined') {
+        dailyChart = new Chart(ctxDaily, {
+          type: 'bar',
+          data: { labels: Array.from({length: daysInMonth}, (_, i) => `${i+1}`), datasets: [{ label: 'Doanh thu (đ)', data: dailyRevArr, backgroundColor: '#10b981' }, { label: 'Chi phí & Lương TX (đ)', data: dailyExpArr, backgroundColor: '#f43f5e' }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } } }
+        });
+      }
+
+      const catMap = { 'Lương & Hoa Hồng Tài Xế': 0 };
+      orders.forEach(o => { if ((o.start.startsWith(monthStr) || o.end.startsWith(monthStr)) && o.driverPay) catMap['Lương & Hoa Hồng Tài Xế'] += o.driverPay; });
+      expenses.filter(e => e.date.startsWith(monthStr)).forEach(e => catMap[e.category] = (catMap[e.category] || 0) + e.amount);
+
+      const ctxExpense = document.getElementById('chart-expense').getContext('2d');
+      if (expenseChart) expenseChart.destroy();
+      if (typeof Chart !== 'undefined') {
+        expenseChart = new Chart(ctxExpense, {
+          type: 'doughnut',
+          data: { labels: Object.keys(catMap).filter(k => catMap[k] > 0), datasets: [{ data: Object.values(catMap).filter(v => v > 0), backgroundColor: ['#8b5cf6', '#3b82f6', '#ec4899', '#f59e0b', '#10b981'] }] },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+      }
+
+      const tbody = document.getElementById('vehicle-perf-tbody');
+      if (cars.length === 0) { tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Không có dữ liệu xe.</td></tr>`; return; }
+      tbody.innerHTML = cars.map(car => {
+        let carDays = 0, carRevenue = 0;
+        orders.filter(o => o.carId === car.id).forEach(o => {
+          if (o.start.startsWith(monthStr) || o.end.startsWith(monthStr)) { carDays += Math.max(1, Math.ceil((new Date(o.end) - new Date(o.start)) / (1000 * 60 * 60 * 24))); carRevenue += o.total; }
+        });
+        let carExpense = 0;
+        orders.filter(o => o.carId === car.id && (o.start.startsWith(monthStr) || o.end.startsWith(monthStr))).forEach(o => carExpense += (o.driverPay || 0));
+        expenses.filter(e => e.carId === car.id && e.date.startsWith(monthStr)).forEach(e => carExpense += e.amount);
+        const occupancy = ((carDays / daysInMonth) * 100).toFixed(0);
+        return `<tr class="hover:bg-slate-50 transition">
+          <td class="p-2.5 font-semibold text-slate-800"><div>${car.name}</div><div class="text-[10px] text-slate-400 font-mono">${car.plate}</div></td>
+          <td class="p-2.5 text-center font-bold text-slate-700">${carDays} ngày</td>
+          <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${occupancy > 50 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${occupancy}%</span></td>
+          <td class="p-2.5 text-right font-bold text-emerald-600">${carRevenue.toLocaleString()}đ</td>
+          <td class="p-2.5 text-right font-semibold text-rose-600">${carExpense.toLocaleString()}đ</td>
+          <td class="p-2.5 text-right font-extrabold text-blue-600">${(carRevenue - carExpense).toLocaleString()}đ</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function openExpenseModal() {
+      const cars = getCars();
+      document.getElementById('expense-car').innerHTML = cars.map(c => `<option value="${c.id}">${c.name} (${c.plate})</option>`).join('');
+      document.getElementById('expense-date').value = new Date().toISOString().split('T')[0];
+      document.getElementById('modal-expense').classList.remove('hidden');
+    }
+    function closeExpenseModal() { document.getElementById('modal-expense').classList.add('hidden'); }
+
+    function saveExpense(e) {
+      e.preventDefault();
+      const category = document.getElementById('expense-category').value;
+      const carId = document.getElementById('expense-car').value;
+      const amount = parseFloat(document.getElementById('expense-amount').value) || 0;
+      const date = document.getElementById('expense-date').value;
+      const notes = document.getElementById('expense-notes').value;
+      let expenses = getExpenses();
+      expenses.unshift({ id: 'exp-' + Date.now(), category, carId, amount, date, notes });
+      saveExpenses(expenses);
+      closeExpenseModal();
+      renderExpensesList(); renderDashboard();
+    }
+
+    function renderExpensesList() {
+      const cars = getCars();
+      const expenses = getExpenses();
+      const tbody = document.getElementById('expenses-tbody');
+      if (expenses.length === 0) { tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Chưa có chi phí nào.</td></tr>`; return; }
+      tbody.innerHTML = expenses.map(e => {
+        const car = cars.find(c => c.id === e.carId) || { name: 'Xe đã xóa', plate: '---' };
+        return `<tr class="hover:bg-slate-50">
+          <td class="p-2.5 text-slate-600 font-medium">${e.date}</td>
+          <td class="p-2.5 font-bold text-slate-800">${e.category}</td>
+          <td class="p-2.5 text-slate-700">${car.name} <span class="text-slate-400 text-[10px]">(${car.plate})</span></td>
+          <td class="p-2.5 text-right font-bold text-rose-600">${e.amount.toLocaleString()}đ</td>
+          <td class="p-2.5 text-slate-500">${e.notes || '-'}</td>
+          <td class="p-2.5 text-center"><button onclick="deleteExpense('${e.id}')" class="text-rose-500 p-1 cursor-pointer"><i class="fa-solid fa-trash-can"></i></button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function deleteExpense(expId) {
+      showCustomConfirm("Xác Nhận", "Bạn có chắc chắn muốn xóa khoản chi phí này?", () => {
+        deleteExpenseFromCloud(expId);
+        renderExpensesList(); renderDashboard();
+      });
+    }
+
+    function openFleetModal() { document.getElementById('modal-fleet').classList.remove('hidden'); }
+    function closeFleetModal() { document.getElementById('modal-fleet').classList.add('hidden'); }
+
+    function saveFleetCar(e) {
+      e.preventDefault();
+      const name = document.getElementById('fleet-name').value;
+      const plate = document.getElementById('fleet-plate').value;
+      const price = parseFloat(document.getElementById('fleet-price').value) || 800000;
+      const odoKm = parseInt(document.getElementById('fleet-odo').value) || 0;
+      const gpsDevice = document.getElementById('fleet-gps').value || 'GPS-VT01';
+      const inspectionDate = document.getElementById('fleet-inspection').value || '';
+      const insuranceDate = document.getElementById('fleet-insurance').value || '';
+
+      let cars = getCars();
+      cars.push({ id: 'car-' + Date.now(), name, plate, price, status: 'Sẵn sàng', odoKm, gpsDevice, inspectionDate, insuranceDate });
+      saveCars(cars);
+      closeFleetModal();
+      renderFleetList(); renderTimeline();
+    }
+
+    function renderFleetList() {
+      const search = (document.getElementById('fleet-search') ? document.getElementById('fleet-search').value : '').toLowerCase();
+      const filterStatus = document.getElementById('fleet-filter-status') ? document.getElementById('fleet-filter-status').value : 'ALL';
+      let cars = getCars();
+      if (filterStatus === 'Sắp hết hạn') {
+        cars = cars.filter(c => {
+          if (!c.inspectionDate && !c.insuranceDate) return false;
+          const insDays = c.inspectionDate ? Math.ceil((new Date(c.inspectionDate) - new Date()) / (1000*3600*24)) : 999;
+          const insuDays = c.insuranceDate ? Math.ceil((new Date(c.insuranceDate) - new Date()) / (1000*3600*24)) : 999;
+          return (insDays <= 30 || insuDays <= 30);
+        });
+      } else if (filterStatus !== 'ALL') {
+        cars = cars.filter(c => c.status === filterStatus);
+      }
+      if (search) cars = cars.filter(c => c.name.toLowerCase().includes(search) || c.plate.toLowerCase().includes(search));
+
+      const container = document.getElementById('fleet-container');
+      if (cars.length === 0) { container.innerHTML = `<div class="bg-white p-8 text-center rounded-xl border border-slate-200 text-slate-400 text-xs col-span-full">Không tìm thấy xe nào.</div>`; return; }
+
+      container.innerHTML = cars.map(car => `
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+          <div class="flex justify-between items-start">
+            <div><div class="font-bold text-slate-900 text-sm">${car.name}</div><div class="text-xs text-blue-600 font-mono font-bold mt-0.5">${car.plate}</div></div>
+            <div><span class="px-2 py-0.5 rounded text-[10px] font-bold status-trong">${car.status}</span></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+            <div>ODO: <span class="font-bold text-slate-800">${(car.odoKm || 0).toLocaleString()} km</span></div>
+            <div>Giá: <span class="font-bold text-emerald-600">${car.price.toLocaleString()}đ</span></div>
+          </div>
+          <div class="flex gap-2 pt-1 border-t border-slate-100">
+            <button onclick="openVehicleDetailModal('${car.id}')" class="flex-1 bg-blue-50 text-blue-700 py-1.5 rounded-lg text-xs font-bold cursor-pointer"><i class="fa-solid fa-eye"></i> Theo Dõi</button>
+            <button onclick="deleteFleetCar('${car.id}')" class="bg-rose-50 text-rose-600 px-2.5 py-1.5 rounded-lg text-xs cursor-pointer"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function deleteFleetCar(carId) {
+      showCustomConfirm("Xác Nhận", "Bạn có chắc chắn muốn xóa xe này khỏi hệ thống?", () => {
+        deleteCarFromCloud(carId);
+        renderFleetList(); renderTimeline();
+      });
+    }
+
+    function openVehicleDetailModal(carId) {
+      const cars = getCars();
+      const car = cars.find(c => c.id === carId);
+      if (!car) return;
+      document.getElementById('detail-car-id').value = car.id;
+      document.getElementById('detail-car-title').innerHTML = `<i class="fa-solid fa-car text-blue-400"></i> Hồ Sơ: ${car.name}`;
+      document.getElementById('detail-car-subtitle').innerText = `Biển số: ${car.plate}`;
+      document.getElementById('detail-car-status').innerText = car.status || 'Sẵn sàng';
+      document.getElementById('detail-car-odo').innerText = `${(car.odoKm || 0).toLocaleString()} km`;
+      document.getElementById('detail-car-inspection').innerText = car.inspectionDate || 'Chưa chọn';
+      document.getElementById('detail-car-insurance').innerText = car.insuranceDate || 'Chưa chọn';
+      document.getElementById('update-car-odo').value = car.odoKm || 0;
+      document.getElementById('update-car-inspection').value = car.inspectionDate || '';
+      document.getElementById('update-car-status').value = car.status || 'Sẵn sàng';
+      document.getElementById('modal-vehicle-detail').classList.remove('hidden');
+    }
+
+    function closeVehicleDetailModal() { document.getElementById('modal-vehicle-detail').classList.add('hidden'); }
+
+    function updateVehicleTracking(e) {
+      e.preventDefault();
+      const carId = document.getElementById('detail-car-id').value;
+      const newOdo = parseInt(document.getElementById('update-car-odo').value) || 0;
+      const newInspection = document.getElementById('update-car-inspection').value;
+      const newStatus = document.getElementById('update-car-status').value;
+      let cars = getCars().map(c => c.id === carId ? { ...c, odoKm: newOdo, inspectionDate: newInspection, status: newStatus } : c);
+      saveCars(cars); closeVehicleDetailModal(); renderFleetList(); renderTimeline();
+      showCustomAlert("Thành Công", "Cập nhật thông số thành công!", "success");
+    }
+
+    function exportCSV() {
+      const month = document.getElementById('dash-month').value;
+      const year = document.getElementById('dash-year').value;
+      const orders = getOrders();
+      const cars = getCars();
+      let csv = "\uFEFFMã Đơn,Khách Hàng,SĐT,Xe,Biển Số,Tên Tài Xế,SĐT Tài Xế,Lương Tài Xế,Ngày Nhận,Giờ Nhận,Ngày Trả,Giờ Trả,Tổng Tiền,Trạng Thái\n";
+      orders.forEach(o => {
+        const car = cars.find(c => c.id === o.carId) || { name: 'Xe' };
+        csv += `"${o.id}","${o.customer}","${o.phone}","${car.name}","${car.plate}","${o.driverName || ''}","${o.driverPhone || ''}",${o.driverPay || 0},"${o.start}","${o.startTime || '08:00'}","${o.end}","${o.endTime || '20:00'}","${o.total}","${o.status}"\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `BaoCao_AutoRentPro_Thang_${month}_${year}.csv`;
+      document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    }
+
+    function toggleDataModal() { document.getElementById('modal-data').classList.toggle('hidden'); }
+
+    function clearAllData() {
+      showCustomConfirm("Xác Nhận Xóa", "Bạn có chắc chắn muốn xóa toàn bộ dữ liệu (xe, đơn thuê, chi phí) và đăng xuất?", () => {
+        toggleDataModal();
+        localStorage.clear();
+        saveCars([]); saveOrders([]); saveExpenses([]);
+        showCustomAlert("Thành Công", "Đã xóa toàn bộ dữ liệu hệ thống!", "success", () => {
+          renderTimeline(); renderOrdersList(); renderDashboard(); renderFleetList();
+        });
+      });
+    }
+
+    function exportJSONBackup() {
+      const data = { cars: getCars(), orders: getOrders(), expenses: getExpenses(), session: getUserSession() };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `AutoRentPro_Backup_${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    }
+
+    function importJSONBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          const parsed = JSON.parse(evt.target.result);
+          if (parsed.cars && parsed.orders) {
+            saveCars(parsed.cars); saveOrders(parsed.orders);
+            if (parsed.expenses) saveExpenses(parsed.expenses);
+            showCustomAlert("Thành Công", "Khôi phục dữ liệu thành công!", "success", () => {
+              toggleDataModal(); renderTimeline(); renderOrdersList(); renderDashboard(); renderFleetList();
+            });
+          }
+        } catch(err) { showCustomAlert("Lỗi", "File không hợp lệ!", "error"); }
+      };
+      reader.readAsText(file);
+    }
+
+    function loadDemoData() {
+      showCustomConfirm("Nạp Dữ Liệu Mẫu", "Bạn có muốn nạp lại bộ dữ liệu mẫu?", () => {
+        saveCars(defaultCars); saveOrders(defaultOrders); saveExpenses([]);
+        localStorage.setItem(KEY_INIT, 'true');
+        showCustomAlert("Thành Công", "Dã nạp lại dữ liệu mẫu!", "success", () => {
+          toggleDataModal(); renderTimeline(); renderOrdersList(); renderDashboard(); renderFleetList();
+        });
+      });
+    }
+  </script>
+</body>
+</html>
