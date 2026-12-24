@@ -1,5 +1,4 @@
 <!DOCTYPE html>
-<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
@@ -71,6 +70,9 @@
       </div>
     </div>
     <div class="flex items-center space-x-1.5">
+      <button onclick="syncCloudNow(true)" id="btn-sync-cloud" title="Đồng bộ dữ liệu từ Cloud (App ↔ Web)" class="bg-slate-700 hover:bg-slate-600 text-white text-xs px-2 py-1.5 rounded-lg flex items-center gap-1 font-medium transition cursor-pointer">
+        <i id="sync-cloud-icon" class="fa-solid fa-rotate"></i>
+      </button>
       <button onclick="toggleAuthModal()" id="btn-auth-user" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-2.5 py-1.5 rounded-lg flex items-center gap-1 font-medium transition cursor-pointer">
         <i class="fa-solid fa-user"></i> <span id="header-user-label">Tài Khoản</span>
       </button>
@@ -603,6 +605,147 @@
     </div>
   </div>
 
+  <!-- MODAL: THÊM CHI PHÍ -->
+  <div id="modal-expense" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 hidden backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div class="p-4 bg-rose-600 text-white rounded-t-2xl flex justify-between items-center">
+        <h3 class="font-bold text-base flex items-center gap-2"><i class="fa-solid fa-receipt"></i> Thêm Chi Phí & Bảo Dưỡng</h3>
+        <button type="button" onclick="closeExpenseModal()" class="text-rose-100 hover:text-white text-lg px-2 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="expense-form" onsubmit="saveExpense(event)" class="p-4 space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Loại Chi Phí *</label>
+          <select id="expense-category" required class="w-full text-xs p-2.5 border border-slate-300 rounded-lg bg-white">
+            <option value="Bảo dưỡng định kỳ">Bảo dưỡng định kỳ</option>
+            <option value="Thay dầu / Lốp">Thay dầu / Lốp</option>
+            <option value="Sửa chữa">Sửa chữa</option>
+            <option value="Đăng kiểm">Đăng kiểm</option>
+            <option value="Bảo hiểm">Bảo hiểm</option>
+            <option value="Xăng dầu / Rửa xe">Xăng dầu / Rửa xe</option>
+            <option value="Phí GPS / Cầu đường">Phí GPS / Cầu đường</option>
+            <option value="Chi phí khác">Chi phí khác</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Xe Liên Quan</label>
+          <select id="expense-car" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg bg-white"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Số Tiền (đ) *</label>
+            <input type="number" id="expense-amount" required min="1" step="1000" placeholder="500000" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg font-bold text-rose-600">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Ngày Chi *</label>
+            <input type="date" id="expense-date" required class="w-full text-xs p-2.5 border border-slate-300 rounded-lg bg-white">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi Chú</label>
+          <textarea id="expense-notes" rows="2" placeholder="VD: Thay nhớt, lọc gió, rửa xe..." class="w-full text-xs p-2.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500"></textarea>
+        </div>
+        <div class="pt-2 flex gap-2">
+          <button type="button" onclick="closeExpenseModal()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 py-2.5 rounded-xl text-xs font-semibold cursor-pointer">Hủy Bỏ</button>
+          <button type="submit" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white py-2.5 rounded-xl text-xs font-bold shadow-md cursor-pointer">Lưu Chi Phí</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: THÊM XE MỚI -->
+  <div id="modal-fleet" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 hidden backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div class="p-4 bg-emerald-600 text-white rounded-t-2xl flex justify-between items-center">
+        <h3 class="font-bold text-base flex items-center gap-2"><i class="fa-solid fa-car-side"></i> Thêm Xe Mới Vào Đội Xe</h3>
+        <button type="button" onclick="closeFleetModal()" class="text-emerald-100 hover:text-white text-lg px-2 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="fleet-form" onsubmit="saveFleetCar(event)" class="p-4 space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Tên Xe *</label>
+          <input type="text" id="fleet-name" required placeholder="VD: Toyota Vios 2024" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Biển Số Xe *</label>
+            <input type="text" id="fleet-plate" required placeholder="VD: 30H-123.45" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Giá Thuê/Ngày (đ) *</label>
+            <input type="number" id="fleet-price" required min="0" step="50000" value="800000" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg font-bold text-emerald-700">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Số Km Hiện Tại (ODO)</label>
+            <input type="number" id="fleet-odo" min="0" value="0" placeholder="0" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mã Thiết Bị GPS</label>
+            <input type="text" id="fleet-gps" placeholder="VD: GPS-VT01" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Hạn Đăng Kiểm</label>
+            <input type="date" id="fleet-inspection" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg bg-white">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Hạn Bảo Hiểm</label>
+            <input type="date" id="fleet-insurance" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg bg-white">
+          </div>
+        </div>
+        <div class="pt-2 flex gap-2">
+          <button type="button" onclick="closeFleetModal()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 py-2.5 rounded-xl text-xs font-semibold cursor-pointer">Hủy Bỏ</button>
+          <button type="submit" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-xs font-bold shadow-md cursor-pointer">Lưu Xe Mới</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: HỒ SƠ & THEO DÕI XE -->
+  <div id="modal-vehicle-detail" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 hidden backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div class="p-4 bg-slate-900 text-white rounded-t-2xl flex justify-between items-start">
+        <div>
+          <h3 id="detail-car-title" class="font-bold text-base flex items-center gap-2"><i class="fa-solid fa-car text-blue-400"></i> Hồ Sơ Xe</h3>
+          <p id="detail-car-subtitle" class="text-xs text-slate-300 mt-0.5 font-mono">Biển số: ---</p>
+        </div>
+        <button type="button" onclick="closeVehicleDetailModal()" class="text-slate-400 hover:text-white text-lg px-2 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-4 space-y-4">
+        <div class="grid grid-cols-2 gap-2.5 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div><span class="text-slate-500 block">Trạng thái</span><span id="detail-car-status" class="font-bold text-emerald-700">--</span></div>
+          <div><span class="text-slate-500 block">Số ODO</span><span id="detail-car-odo" class="font-bold text-slate-800">--</span></div>
+          <div><span class="text-slate-500 block">Hạn đăng kiểm</span><span id="detail-car-inspection" class="font-bold text-slate-800">--</span></div>
+          <div><span class="text-slate-500 block">Hạn bảo hiểm</span><span id="detail-car-insurance" class="font-bold text-slate-800">--</span></div>
+        </div>
+        <form onsubmit="updateVehicleTracking(event)" class="space-y-3 border-t border-slate-100 pt-3">
+          <input type="hidden" id="detail-car-id">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Cập nhật số ODO (km)</label>
+            <input type="number" id="update-car-odo" min="0" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Cập nhật hạn đăng kiểm</label>
+            <input type="date" id="update-car-inspection" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg bg-white">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Trạng thái xe</label>
+            <select id="update-car-status" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg bg-white">
+              <option value="Sẵn sàng">Sẵn sàng</option>
+              <option value="Đang thuê">Đang thuê</option>
+              <option value="Bảo dưỡng">Bảo dưỡng</option>
+            </select>
+          </div>
+          <div class="pt-2 flex gap-2">
+            <button type="button" onclick="closeVehicleDetailModal()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 py-2.5 rounded-xl text-xs font-semibold cursor-pointer">Đóng</button>
+            <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl text-xs font-bold shadow-md cursor-pointer">Cập Nhật</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- SCRIPT LOGIC (SUPABASE DELETE SYNC & DRIVER AUTOCOMPLETE) -->
   <script>
     let DEFAULT_SUPABASE_URL = 'https://novloyqzfpsyzgwnbszn.supabase.co';
@@ -632,8 +775,12 @@
     let currentSepayOrderCode = null;
     let sepayPollTimer = null;
     let sepayRealtimeChannel = null;
+    let trialCountdownTimer = null;
     let reopenPaywallAfterAuth = false;
     let calendarViewMode = 'grid';
+    let activeCloudWrites = 0;
+    let isFetchingFromCloud = false;
+    let lastCloudSyncAt = 0;
 
     const KEY_CARS = 'autorent_cars_v8';
     const KEY_ORDERS = 'autorent_orders_v8';
@@ -741,80 +888,307 @@
       }
     }
 
+    function getSyncEmail(session = getUserSession()) {
+      if (!session || !session.email) return null;
+      const email = String(session.email).trim().toLowerCase();
+      if (!email || email === 'khach@autorent.pro') return null;
+      return email;
+    }
+
+    function buildSupabasePayload(table, item, userEmail) {
+      const payload = { id: item.id, user_email: userEmail };
+      if (table === 'cars') {
+        payload.name = item.name || '';
+        payload.plate = item.plate || '';
+        payload.price = Number(item.price) || 0;
+        payload.status = item.status || 'Sẵn sàng';
+        payload.odo_km = Number(item.odoKm) || 0;
+        payload.inspection_date = item.inspectionDate || null;
+        payload.insurance_date = item.insuranceDate || null;
+        payload.gps_device = item.gpsDevice || '';
+      } else if (table === 'orders') {
+        payload.customer = item.customer || '';
+        payload.phone = item.phone || '';
+        payload.car_id = item.carId || '';
+        payload.start_date = item.start || null;
+        payload.end_date = item.end || null;
+        payload.start_time = item.startTime || '08:00';
+        payload.end_time = item.endTime || '20:00';
+        payload.driver_name = item.driverName || '';
+        payload.driver_phone = item.driverPhone || '';
+        payload.driver_pay = Number(item.driverPay) || 0;
+        payload.price = Number(item.price) || 0;
+        payload.extra = Number(item.extra) || 0;
+        payload.deposit = Number(item.deposit) || 0;
+        payload.total = Number(item.total) || 0;
+        payload.remaining = Number(item.remaining) || 0;
+        payload.status = item.status || 'Cọc';
+        payload.notes = item.notes || '';
+      } else if (table === 'expenses') {
+        payload.category = item.category || '';
+        payload.car_id = item.carId || '';
+        payload.amount = Number(item.amount) || 0;
+        payload.expense_date = item.date || null;
+        payload.notes = item.notes || '';
+      }
+      return payload;
+    }
+
     function getCars() { try { const data = localStorage.getItem(KEY_CARS); return data !== null ? JSON.parse(data) : defaultCars; } catch(e) { return defaultCars; } }
-    function saveCars(cars) { localStorage.setItem(KEY_CARS, JSON.stringify(cars)); syncToSupabaseAsync('cars', cars); }
+    function saveCars(cars, options = {}) {
+      localStorage.setItem(KEY_CARS, JSON.stringify(cars));
+      if (!options.skipSync) syncToSupabaseAsync('cars', cars);
+    }
     async function deleteCarFromCloud(carId) {
-      let cars = getCars().filter(c => c.id !== carId); saveCars(cars);
-      const session = getUserSession();
-      if (supabaseClient && session && session.email && session.email !== 'khach@autorent.pro') {
-        try { await supabaseClient.from('cars').delete().eq('id', carId).eq('user_email', session.email); } catch(e) {}
+      let cars = getCars().filter(c => c.id !== carId);
+      saveCars(cars, { skipSync: true });
+      const syncEmail = getSyncEmail();
+      if (supabaseClient && syncEmail) {
+        activeCloudWrites++;
+        try {
+          const { error } = await supabaseClient.from('cars').delete().eq('id', carId).ilike('user_email', syncEmail);
+          if (error) {
+            console.warn('Lỗi xóa xe trên Cloud:', error.message);
+            showCustomAlert("Cảnh Báo Đồng Bộ", "Đã xóa xe trên máy nhưng chưa xóa được trên Cloud: " + error.message, "error");
+          }
+        } catch(e) {
+          console.warn('Lỗi kết nối xóa xe trên Cloud:', e);
+        } finally {
+          activeCloudWrites = Math.max(0, activeCloudWrites - 1);
+        }
       }
     }
 
     function getOrders() { try { const data = localStorage.getItem(KEY_ORDERS); return data !== null ? JSON.parse(data) : defaultOrders; } catch(e) { return defaultOrders; } }
-    function saveOrders(orders) { localStorage.setItem(KEY_ORDERS, JSON.stringify(orders)); syncToSupabaseAsync('orders', orders); }
+    function saveOrders(orders, options = {}) {
+      localStorage.setItem(KEY_ORDERS, JSON.stringify(orders));
+      if (!options.skipSync) syncToSupabaseAsync('orders', orders);
+    }
     async function deleteOrderFromCloud(orderId) {
-      let orders = getOrders().filter(o => o.id !== orderId); saveOrders(orders);
-      const session = getUserSession();
-      if (supabaseClient && session && session.email && session.email !== 'khach@autorent.pro') {
-        try { await supabaseClient.from('orders').delete().eq('id', orderId).eq('user_email', session.email); } catch(e) {}
+      let orders = getOrders().filter(o => o.id !== orderId);
+      saveOrders(orders, { skipSync: true });
+      const syncEmail = getSyncEmail();
+      if (supabaseClient && syncEmail) {
+        activeCloudWrites++;
+        try {
+          const { error } = await supabaseClient.from('orders').delete().eq('id', orderId).ilike('user_email', syncEmail);
+          if (error) {
+            console.warn('Lỗi xóa đơn trên Cloud:', error.message);
+            showCustomAlert("Cảnh Báo Đồng Bộ", "Đã xóa đơn trên máy nhưng chưa xóa được trên Cloud: " + error.message, "error");
+          }
+        } catch(e) {
+          console.warn('Lỗi kết nối xóa đơn trên Cloud:', e);
+        } finally {
+          activeCloudWrites = Math.max(0, activeCloudWrites - 1);
+        }
       }
     }
 
     function getExpenses() { try { const data = localStorage.getItem(KEY_EXPENSES); return data !== null ? JSON.parse(data) : []; } catch(e) { return []; } }
-    function saveExpenses(exp) { localStorage.setItem(KEY_EXPENSES, JSON.stringify(exp)); syncToSupabaseAsync('expenses', exp); }
+    function saveExpenses(exp, options = {}) {
+      localStorage.setItem(KEY_EXPENSES, JSON.stringify(exp));
+      if (!options.skipSync) syncToSupabaseAsync('expenses', exp);
+    }
     async function deleteExpenseFromCloud(expId) {
-      let exp = getExpenses().filter(e => e.id !== expId); saveExpenses(exp);
-      const session = getUserSession();
-      if (supabaseClient && session && session.email && session.email !== 'khach@autorent.pro') {
-        try { await supabaseClient.from('expenses').delete().eq('id', expId).eq('user_email', session.email); } catch(e) {}
+      let exp = getExpenses().filter(e => e.id !== expId);
+      saveExpenses(exp, { skipSync: true });
+      const syncEmail = getSyncEmail();
+      if (supabaseClient && syncEmail) {
+        activeCloudWrites++;
+        try {
+          const { error } = await supabaseClient.from('expenses').delete().eq('id', expId).ilike('user_email', syncEmail);
+          if (error) {
+            console.warn('Lỗi xóa chi phí trên Cloud:', error.message);
+            showCustomAlert("Cảnh Báo Đồng Bộ", "Đã xóa chi phí trên máy nhưng chưa xóa được trên Cloud: " + error.message, "error");
+          }
+        } catch(e) {
+          console.warn('Lỗi kết nối xóa chi phí trên Cloud:', e);
+        } finally {
+          activeCloudWrites = Math.max(0, activeCloudWrites - 1);
+        }
+      }
+    }
+
+    async function syncRecordToSupabase(table, item) {
+      const syncEmail = getSyncEmail();
+      if (!supabaseClient || !syncEmail || !item || !item.id) {
+        return { ok: false, skipped: true, error: null };
+      }
+      activeCloudWrites++;
+      try {
+        const payload = buildSupabasePayload(table, item, syncEmail);
+        const { error } = await supabaseClient.from(table).upsert(payload, { onConflict: 'id' });
+        if (error) {
+          console.warn(`Lỗi đồng bộ bảng ${table}:`, error.message);
+          return { ok: false, skipped: false, error: error.message };
+        }
+        return { ok: true, skipped: false, error: null };
+      } catch(e) {
+        console.warn(`Lỗi kết nối đồng bộ bảng ${table}:`, e);
+        return { ok: false, skipped: false, error: e && e.message ? e.message : 'Lỗi kết nối Supabase' };
+      } finally {
+        activeCloudWrites = Math.max(0, activeCloudWrites - 1);
       }
     }
 
     async function syncToSupabaseAsync(table, items) {
-      const session = getUserSession();
-      if (supabaseClient && session && session.email && session.email !== 'khach@autorent.pro') {
-        try {
-          for (let item of items) {
-            let payload = { id: item.id, user_email: session.email };
-            if (table === 'cars') {
-              payload.name = item.name; payload.plate = item.plate; payload.price = item.price; payload.status = item.status;
-              payload.odo_km = item.odoKm; payload.inspection_date = item.inspectionDate; payload.insurance_date = item.insuranceDate; payload.gps_device = item.gpsDevice;
-            } else if (table === 'orders') {
-              payload.customer = item.customer; payload.phone = item.phone; payload.car_id = item.carId; payload.start_date = item.start;
-              payload.end_date = item.end; payload.start_time = item.startTime; payload.end_time = item.endTime;
-              payload.driver_name = item.driverName; payload.driver_phone = item.driverPhone; payload.driver_pay = item.driverPay;
-              payload.price = item.price; payload.extra = item.extra; payload.deposit = item.deposit; payload.total = item.total;
-              payload.remaining = item.remaining; payload.status = item.status; payload.notes = item.notes;
-            } else if (table === 'expenses') {
-              payload.category = item.category; payload.car_id = item.carId; payload.amount = item.amount; payload.expense_date = item.date; payload.notes = item.notes;
-            }
-            await supabaseClient.from(table).upsert(payload);
-          }
-        } catch(e) {}
+      const syncEmail = getSyncEmail();
+      if (!supabaseClient || !syncEmail || !Array.isArray(items) || items.length === 0) {
+        return { ok: false, skipped: true, error: null };
+      }
+      activeCloudWrites++;
+      try {
+        const payloads = items.map(item => buildSupabasePayload(table, item, syncEmail));
+        const { error } = await supabaseClient.from(table).upsert(payloads, { onConflict: 'id' });
+        if (error) {
+          console.warn(`Lỗi đồng bộ bảng ${table}:`, error.message);
+          return { ok: false, skipped: false, error: error.message };
+        }
+        return { ok: true, skipped: false, error: null };
+      } catch(e) {
+        console.warn(`Lỗi kết nối đồng bộ bảng ${table}:`, e);
+        return { ok: false, skipped: false, error: e && e.message ? e.message : 'Lỗi kết nối Supabase' };
+      } finally {
+        activeCloudWrites = Math.max(0, activeCloudWrites - 1);
       }
     }
 
-    async function fetchFromSupabaseIfAvailable() {
-      const session = getUserSession();
-      if (supabaseClient && session && session.email && session.email !== 'khach@autorent.pro') {
-        try {
-          const resCars = await supabaseClient.from('cars').select('*').eq('user_email', session.email);
-          if (resCars.data && resCars.data.length > 0) {
-            const mapped = resCars.data.map(d => ({ id: d.id, name: d.name, plate: d.plate, price: d.price, status: d.status, odoKm: d.odo_km, inspectionDate: d.inspection_date, insuranceDate: d.insurance_date, gpsDevice: d.gps_device }));
-            localStorage.setItem(KEY_CARS, JSON.stringify(mapped));
+    async function fetchFromSupabaseIfAvailable(options = {}) {
+      const syncEmail = getSyncEmail();
+      if (!supabaseClient || !syncEmail) {
+        return { ok: false, skipped: true, errors: [], carsCount: 0, ordersCount: 0, expensesCount: 0 };
+      }
+      if (!options.force && (activeCloudWrites > 0 || isFetchingFromCloud)) {
+        return { ok: false, skipped: true, errors: [], carsCount: 0, ordersCount: 0, expensesCount: 0 };
+      }
+
+      isFetchingFromCloud = true;
+      const errors = [];
+      let carsCount = 0, ordersCount = 0, expensesCount = 0;
+
+      try {
+        const [resCars, resOrders, resExp] = await Promise.all([
+          supabaseClient.from('cars').select('*').ilike('user_email', syncEmail),
+          supabaseClient.from('orders').select('*').ilike('user_email', syncEmail),
+          supabaseClient.from('expenses').select('*').ilike('user_email', syncEmail)
+        ]);
+
+        if (resCars.error) {
+          errors.push(`cars: ${resCars.error.message}`);
+          console.warn('Lỗi tải bảng cars:', resCars.error.message);
+        } else if (Array.isArray(resCars.data)) {
+          const mapped = resCars.data.map(d => ({
+            id: d.id,
+            name: d.name || '',
+            plate: d.plate || '',
+            price: Number(d.price) || 0,
+            status: d.status || 'Sẵn sàng',
+            odoKm: Number(d.odo_km) || 0,
+            inspectionDate: d.inspection_date || '',
+            insuranceDate: d.insurance_date || '',
+            gpsDevice: d.gps_device || ''
+          }));
+          localStorage.setItem(KEY_CARS, JSON.stringify(mapped));
+          carsCount = mapped.length;
+        }
+
+        if (resOrders.error) {
+          errors.push(`orders: ${resOrders.error.message}`);
+          console.warn('Lỗi tải bảng orders:', resOrders.error.message);
+        } else if (Array.isArray(resOrders.data)) {
+          const mapped = resOrders.data.map(d => ({
+            id: d.id,
+            customer: d.customer || '',
+            phone: d.phone || '',
+            carId: d.car_id || '',
+            start: d.start_date || '',
+            end: d.end_date || '',
+            startTime: d.start_time || '08:00',
+            endTime: d.end_time || '20:00',
+            driverName: d.driver_name || '',
+            driverPhone: d.driver_phone || '',
+            driverPay: Number(d.driver_pay) || 0,
+            price: Number(d.price) || 0,
+            extra: Number(d.extra) || 0,
+            deposit: Number(d.deposit) || 0,
+            total: Number(d.total) || 0,
+            remaining: Number(d.remaining) || 0,
+            status: d.status || 'Cọc',
+            notes: d.notes || ''
+          }));
+          localStorage.setItem(KEY_ORDERS, JSON.stringify(mapped));
+          ordersCount = mapped.length;
+        }
+
+        if (resExp.error) {
+          errors.push(`expenses: ${resExp.error.message}`);
+          console.warn('Lỗi tải bảng expenses:', resExp.error.message);
+        } else if (Array.isArray(resExp.data)) {
+          const mapped = resExp.data.map(d => ({
+            id: d.id,
+            category: d.category || '',
+            carId: d.car_id || '',
+            amount: Number(d.amount) || 0,
+            date: d.expense_date || '',
+            notes: d.notes || ''
+          }));
+          localStorage.setItem(KEY_EXPENSES, JSON.stringify(mapped));
+          expensesCount = mapped.length;
+        }
+
+        if (errors.length === 0) lastCloudSyncAt = Date.now();
+        return { ok: errors.length === 0, skipped: false, errors, carsCount, ordersCount, expensesCount };
+      } catch(e) {
+        const msg = e && e.message ? e.message : 'Lỗi kết nối Supabase';
+        console.warn('Lỗi kết nối đồng bộ dữ liệu:', e);
+        return { ok: false, skipped: false, errors: [msg], carsCount: 0, ordersCount: 0, expensesCount: 0 };
+      } finally {
+        isFetchingFromCloud = false;
+      }
+    }
+
+    function refreshAllViews() {
+      updateCustomerSuggestions();
+      renderTimeline();
+      renderOrdersList();
+      renderDashboard();
+      renderExpensesList();
+      renderFleetList();
+    }
+
+    async function syncCloudNow(showFeedback = true) {
+      const syncEmail = getSyncEmail();
+      if (!syncEmail) {
+        if (showFeedback) {
+          showCustomAlert("Chưa Đăng Nhập", "Vui lòng đăng nhập tài khoản Supabase để đồng bộ dữ liệu giữa App và Web.", "info");
+        }
+        return;
+      }
+      const icon = document.getElementById('sync-cloud-icon');
+      if (icon) icon.classList.add('fa-spin');
+      try {
+        const result = await fetchFromSupabaseIfAvailable({ force: true });
+        await checkTrialAndSubscriptionSupabase();
+        refreshAllViews();
+        if (showFeedback) {
+          if (result.ok) {
+            showCustomAlert("Đồng Bộ Thành Công", `Đã đồng bộ từ Cloud (${syncEmail}):\n• ${result.carsCount} xe\n• ${result.ordersCount} đơn thuê\n• ${result.expensesCount} khoản chi phí`, "success");
+          } else if (!result.skipped) {
+            showCustomAlert("Lỗi Đồng Bộ Cloud", "Không thể tải đầy đủ dữ liệu từ Supabase:\n" + result.errors.join("\n"), "error");
           }
-          const resOrders = await supabaseClient.from('orders').select('*').eq('user_email', session.email);
-          if (resOrders.data && resOrders.data.length > 0) {
-            const mapped = resOrders.data.map(d => ({ id: d.id, customer: d.customer, phone: d.phone, carId: d.car_id, start: d.start_date, end: d.end_date, startTime: d.start_time, endTime: d.end_time, driverName: d.driver_name, driverPhone: d.driver_phone, driverPay: d.driver_pay || 0, price: d.price, extra: d.extra, deposit: d.deposit, total: d.total, remaining: d.remaining, status: d.status, notes: d.notes }));
-            localStorage.setItem(KEY_ORDERS, JSON.stringify(mapped));
-          }
-          const resExp = await supabaseClient.from('expenses').select('*').eq('user_email', session.email);
-          if (resExp.data && resExp.data.length > 0) {
-            const mapped = resExp.data.map(d => ({ id: d.id, category: d.category, car_id: d.carId, amount: d.amount, date: d.expense_date, notes: d.notes }));
-            localStorage.setItem(KEY_EXPENSES, JSON.stringify(mapped));
-          }
-        } catch(e) {}
+        }
+      } finally {
+        if (icon) icon.classList.remove('fa-spin');
+      }
+    }
+
+    async function maybeAutoSyncFromCloud() {
+      const syncEmail = getSyncEmail();
+      if (!syncEmail || activeCloudWrites > 0 || isFetchingFromCloud) return;
+      if (Date.now() - lastCloudSyncAt < 5000) return;
+      const result = await fetchFromSupabaseIfAvailable();
+      if (!result.skipped) {
+        refreshAllViews();
       }
     }
 
@@ -853,11 +1227,14 @@
       if (document.getElementById('dash-month')) document.getElementById('dash-month').value = currentTimelineMonth;
       if (document.getElementById('dash-year')) document.getElementById('dash-year').value = currentTimelineYear;
 
-      await fetchFromSupabaseIfAvailable();
-      updateCustomerSuggestions();
+      await fetchFromSupabaseIfAvailable({ force: true });
       await checkTrialAndSubscriptionSupabase();
-      renderTimeline();
+      refreshAllViews();
       checkReminders();
+    });
+
+    window.addEventListener('focus', () => {
+      maybeAutoSyncFromCloud();
     });
 
     function updateCustomerSuggestions() {
@@ -911,35 +1288,82 @@
     async function checkTrialAndSubscriptionSupabase() {
       let session = getUserSession();
       if (!session || !session.email) {
-        session = { email: 'khach@autorent.pro', createdAt: Date.now(), subscriptionActive: false, subscriptionPlan: null, subscriptionExpiresAt: null };
+        session = { email: 'khach@autorent.pro', userId: null, createdAt: Date.now(), subscriptionActive: false, subscriptionPlan: null, subscriptionExpiresAt: null };
         saveUserSession(session);
       }
 
       if (supabaseClient && session.email && session.email !== 'khach@autorent.pro') {
         try {
-          const { data } = await supabaseClient.from('profiles').select('*').eq('email', session.email).maybeSingle();
+          let userId = session.userId || null;
+          const normalizedEmail = session.email.trim().toLowerCase();
+
+          try {
+            const { data: authData } = await supabaseClient.auth.getUser();
+            if (authData && authData.user) {
+              userId = authData.user.id;
+              session.userId = userId;
+            }
+          } catch(e) {}
+
+          let data = null;
+          if (userId) {
+            const resById = await supabaseClient.from('profiles').select('*').eq('id', userId).maybeSingle();
+            if (!resById.error) data = resById.data;
+          }
+          if (!data) {
+            const resByEmail = await supabaseClient.from('profiles').select('*').ilike('email', normalizedEmail).maybeSingle();
+            if (!resByEmail.error) data = resByEmail.data;
+          }
+
           if (data) {
+            session.userId = data.id || userId;
             if (data.trial_started_at) {
               session.createdAt = new Date(data.trial_started_at).getTime();
+            } else if (data.created_at) {
+              session.createdAt = new Date(data.created_at).getTime();
             }
             session.subscriptionActive = Boolean(data.subscription_active);
             session.subscriptionPlan = data.subscription_plan || null;
             session.subscriptionExpiresAt = data.subscription_expires_at || null;
-          } else {
+            if (!data.email && userId) {
+              await supabaseClient.from('profiles').update({ email: normalizedEmail }).eq('id', userId);
+            }
+          } else if (userId) {
             const trialStartIso = new Date(session.createdAt || Date.now()).toISOString();
-            await supabaseClient.from('profiles').upsert({
-              id: session.email,
-              email: session.email,
+            const { error: upsertErr } = await supabaseClient.from('profiles').upsert({
+              id: userId,
+              email: normalizedEmail,
               trial_started_at: trialStartIso,
               subscription_active: false,
               subscription_plan: null
-            });
+            }, { onConflict: 'id', ignoreDuplicates: true });
+            if (upsertErr) console.warn('Không thể khởi tạo profile:', upsertErr.message);
           }
           saveUserSession(session);
-        } catch(e) {}
+        } catch(e) {
+          console.warn('Lỗi kiểm tra trạng thái tài khoản:', e);
+        }
       }
 
-      // Kiểm tra hạn gói trả phí nếu đã có subscription_expires_at
+      updateTrialCountdownUI();
+      startTrialCountdownTimer();
+    }
+
+    function formatTrialCountdown(msLeft) {
+      if (msLeft <= 0) return '0 phút';
+      const totalMinutes = Math.floor(msLeft / 60000);
+      const days = Math.floor(totalMinutes / (60 * 24));
+      const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+      const mins = totalMinutes % 60;
+      if (days > 0) return `${days} ngày ${hours}g ${mins}p`;
+      if (hours > 0) return `${hours} giờ ${mins} phút`;
+      return `${Math.max(1, mins)} phút`;
+    }
+
+    function updateTrialCountdownUI() {
+      let session = getUserSession();
+      if (!session || !session.email) return;
+
       let isSubValid = Boolean(session.subscriptionActive);
       if (isSubValid && session.subscriptionExpiresAt) {
         const expMs = new Date(session.subscriptionExpiresAt).getTime();
@@ -953,11 +1377,9 @@
       const trialDurationMs = 3 * 24 * 60 * 60 * 1000;
       const elapsed = Date.now() - (session.createdAt || Date.now());
       const msLeft = trialDurationMs - elapsed;
-      const daysLeft = Math.max(0, Math.ceil(msLeft / (1000 * 3600 * 24)));
 
       const badge = document.getElementById('header-trial-badge');
       const userLabel = document.getElementById('header-user-label');
-
       if (session.email) userLabel.innerText = session.email.split('@')[0];
 
       if (isSubValid) {
@@ -966,12 +1388,24 @@
         badge.innerHTML = `<i class="fa-solid fa-shield-check text-emerald-400"></i> <span class="text-emerald-400 font-bold">Đã Đăng Ký (${planText}${expText})</span>`;
         closePaywallModal();
       } else if (msLeft > 0) {
-        badge.innerHTML = `<i class="fa-solid fa-clock text-amber-400"></i> <span class="text-amber-400 font-bold">Dùng thử 3 ngày (Còn ${daysLeft} ngày)</span>`;
-        closePaywallModal();
+        const countdownText = formatTrialCountdown(msLeft);
+        badge.innerHTML = `<i class="fa-solid fa-clock text-amber-400"></i> <span class="text-amber-400 font-bold">Dùng thử 3 ngày (Còn ${countdownText})</span>`;
+        const planEl = document.getElementById('auth-current-plan');
+        if (planEl && session.email !== 'khach@autorent.pro') {
+          planEl.innerText = `Dùng thử 3 ngày (Còn ${countdownText})`;
+        }
       } else {
         badge.innerHTML = `<i class="fa-solid fa-lock text-rose-400"></i> <span class="text-rose-400 font-bold">Hết hạn 3 ngày dùng thử</span>`;
-        openPaywallModal(false);
+        const paywallModal = document.getElementById('modal-paywall');
+        if (paywallModal && paywallModal.classList.contains('hidden')) {
+          openPaywallModal(false);
+        }
       }
+    }
+
+    function startTrialCountdownTimer() {
+      if (trialCountdownTimer) clearInterval(trialCountdownTimer);
+      trialCountdownTimer = setInterval(updateTrialCountdownUI, 30000);
     }
 
     function toggleAuthModal() {
@@ -989,7 +1423,7 @@
         } else {
           const msLeft = (3 * 24 * 60 * 60 * 1000) - (Date.now() - (session.createdAt || Date.now()));
           if (msLeft <= 0) statusLabel = 'Hết hạn dùng thử (Cần gia hạn)';
-          else statusLabel = `Dùng thử 3 ngày (Còn ${Math.ceil(msLeft / (1000 * 3600 * 24))} ngày)`;
+          else statusLabel = `Dùng thử 3 ngày (Còn ${formatTrialCountdown(msLeft)})`;
         }
         document.getElementById('auth-current-plan').innerText = statusLabel;
       } else {
@@ -1000,47 +1434,61 @@
     }
 
     async function handleSupabaseSignUp() {
-      const email = document.getElementById('auth-email').value.trim();
+      let email = document.getElementById('auth-email').value.trim().toLowerCase();
       const password = document.getElementById('auth-password').value;
       if (!email || !password) { showCustomAlert("Lỗi", "Vui lòng nhập đầy đủ Email và Mật khẩu!", "error"); return; }
       const nowIso = new Date().toISOString();
+      let userId = null;
       if (supabaseClient) {
         try {
-          const { error } = await supabaseClient.auth.signUp({ email, password });
+          const { data, error } = await supabaseClient.auth.signUp({ email, password });
           if (error) { showCustomAlert("Lỗi Supabase", error.message, "error"); return; }
-          await supabaseClient.from('profiles').upsert({
-            id: email,
-            email: email,
-            trial_started_at: nowIso,
-            subscription_active: false,
-            subscription_plan: null
-          });
+          userId = data && data.user ? data.user.id : null;
+          if (data && data.user && data.user.email) email = data.user.email.trim().toLowerCase();
+          if (userId && data.session) {
+            await supabaseClient.from('profiles').upsert({
+              id: userId,
+              email: email,
+              trial_started_at: nowIso,
+              subscription_active: false,
+              subscription_plan: null
+            }, { onConflict: 'id', ignoreDuplicates: true });
+          }
         } catch(err) {}
       }
-      saveUserSession({ email: email, createdAt: Date.now(), subscriptionActive: false, subscriptionPlan: null, subscriptionExpiresAt: null });
+      localStorage.setItem(KEY_CARS, JSON.stringify([]));
+      localStorage.setItem(KEY_ORDERS, JSON.stringify([]));
+      localStorage.setItem(KEY_EXPENSES, JSON.stringify([]));
+      saveUserSession({ email: email, userId: userId, createdAt: Date.now(), subscriptionActive: false, subscriptionPlan: null, subscriptionExpiresAt: null });
       toggleAuthModal();
-      await fetchFromSupabaseIfAvailable();
+      await fetchFromSupabaseIfAvailable({ force: true });
       await checkTrialAndSubscriptionSupabase();
-      renderTimeline(); renderOrdersList(); renderDashboard(); renderFleetList();
+      refreshAllViews();
       if (reopenPaywallAfterAuth) { reopenPaywallAfterAuth = false; openPaywallModal(false); }
       showCustomAlert("Thành Công", `Đăng ký thành công tài khoản [${email}]! Nhận 3 ngày dùng thử miễn phí.`, "success");
     }
 
     async function handleSupabaseSignIn() {
-      const email = document.getElementById('auth-email').value.trim();
+      let email = document.getElementById('auth-email').value.trim().toLowerCase();
       const password = document.getElementById('auth-password').value;
       if (!email || !password) { showCustomAlert("Lỗi", "Vui lòng nhập đầy đủ Email và Mật khẩu!", "error"); return; }
+      let userId = null;
       if (supabaseClient) {
         try {
-          const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+          const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
           if (error) { showCustomAlert("Lỗi Đăng Nhập", error.message, "error"); return; }
+          userId = data && data.user ? data.user.id : null;
+          if (data && data.user && data.user.email) email = data.user.email.trim().toLowerCase();
         } catch(err) {}
       }
-      saveUserSession({ email: email, createdAt: Date.now(), subscriptionActive: false, subscriptionPlan: null, subscriptionExpiresAt: null });
+      localStorage.setItem(KEY_CARS, JSON.stringify([]));
+      localStorage.setItem(KEY_ORDERS, JSON.stringify([]));
+      localStorage.setItem(KEY_EXPENSES, JSON.stringify([]));
+      saveUserSession({ email: email, userId: userId, createdAt: Date.now(), subscriptionActive: false, subscriptionPlan: null, subscriptionExpiresAt: null });
       toggleAuthModal();
-      await fetchFromSupabaseIfAvailable();
+      const syncRes = await fetchFromSupabaseIfAvailable({ force: true });
       await checkTrialAndSubscriptionSupabase();
-      renderTimeline(); renderOrdersList(); renderDashboard(); renderFleetList();
+      refreshAllViews();
       if (reopenPaywallAfterAuth) {
         reopenPaywallAfterAuth = false;
         const sess = getUserSession();
@@ -1049,7 +1497,13 @@
           if (msLeft <= 0) openPaywallModal(false);
         }
       }
-      showCustomAlert("Thành Công", `Đăng nhập thành công [${email}]! Đã đồng bộ dữ liệu riêng của bạn trên Cloud.`, "success");
+      if (syncRes && syncRes.ok) {
+        showCustomAlert("Thành Công", `Đăng nhập thành công [${email}]!\nĐã đồng bộ: ${syncRes.carsCount} xe, ${syncRes.ordersCount} đơn thuê, ${syncRes.expensesCount} chi phí.`, "success");
+      } else if (syncRes && !syncRes.skipped && syncRes.errors.length > 0) {
+        showCustomAlert("Đăng Nhập Thành Công (Lỗi Đồng Bộ)", `Đã đăng nhập [${email}], nhưng tải dữ liệu Cloud gặp lỗi:\n${syncRes.errors.join('\n')}`, "error");
+      } else {
+        showCustomAlert("Thành Công", `Đăng nhập thành công [${email}]! Đã đồng bộ dữ liệu riêng của bạn trên Cloud.`, "success");
+      }
     }
 
     async function supabaseSignOut() {
@@ -1160,7 +1614,8 @@
 
         const { error } = await supabaseClient.from('payment_orders').insert({
           order_code: orderCode,
-          user_email: session.email,
+          user_id: session.userId || null,
+          user_email: session.email.trim().toLowerCase(),
           plan: plan,
           amount: amount,
           status: 'pending'
@@ -1292,6 +1747,7 @@
       if (tabId === 'dashboard') renderDashboard();
       if (tabId === 'expenses') renderExpensesList();
       if (tabId === 'fleet') renderFleetList();
+      maybeAutoSyncFromCloud();
     }
 
     function changeTimelineMonth(delta) {
@@ -1427,7 +1883,7 @@
 
       const cars = getCars();
       const carSelect = document.getElementById('booking-car');
-      carSelect.innerHTML = cars.map(c => `<option value="${c.id}">${c.name} (${c.plate}) - ${c.price.toLocaleString()}đ/ngày</option>`).join('');
+      carSelect.innerHTML = cars.map(c => `<option value="${c.id}">${c.name} (${c.plate}) - ${(Number(c.price) || 0).toLocaleString()}đ/ngày</option>`).join('');
 
       const today = new Date().toISOString().split('T')[0];
       const tomorrowObj = new Date(); tomorrowObj.setDate(tomorrowObj.getDate() + 1);
@@ -1518,7 +1974,7 @@
       }
     }
 
-    function saveBooking(e) {
+    async function saveBooking(e) {
       e.preventDefault();
       if (checkBookingOverlap()) { showCustomAlert("Trùng Lịch", "Cảnh báo: Khoảng ngày bạn chọn đã có đơn đặt!", "error"); return; }
 
@@ -1544,55 +2000,88 @@
       const remaining = Math.max(0, total - deposit);
 
       let orders = getOrders();
+      let savedOrder = null;
       if (orderId) {
-        orders = orders.map(o => o.id === orderId ? { ...o, customer, phone, carId, start, end, startTime, endTime, driverName, driverPhone, driverPay, price, extra, deposit, total, remaining, status, notes } : o);
-      } else {
-        orders.unshift({ id: 'ord-' + Date.now(), customer, phone, carId, start, end, startTime, endTime, driverName, driverPhone, driverPay, price, extra, deposit, total, remaining, status, notes });
+        orders = orders.map(o => {
+          if (o.id === orderId) {
+            savedOrder = { ...o, customer, phone, carId, start, end, startTime, endTime, driverName, driverPhone, driverPay, price, extra, deposit, total, remaining, status, notes };
+            return savedOrder;
+          }
+          return o;
+        });
+      }
+      if (!savedOrder) {
+        savedOrder = { id: 'ord-' + Date.now(), customer, phone, carId, start, end, startTime, endTime, driverName, driverPhone, driverPay, price, extra, deposit, total, remaining, status, notes };
+        orders.unshift(savedOrder);
       }
 
+      let updatedCar = null;
       if (status === 'Đang thuê') {
-        let cars = getCars();
-        cars = cars.map(c => c.id === carId ? { ...c, status: 'Đang thuê' } : c);
-        saveCars(cars);
+        let cars = getCars().map(c => {
+          if (c.id === carId) {
+            updatedCar = { ...c, status: 'Đang thuê' };
+            return updatedCar;
+          }
+          return c;
+        });
+        saveCars(cars, { skipSync: true });
       }
 
-      saveOrders(orders);
+      saveOrders(orders, { skipSync: true });
       updateCustomerSuggestions();
       closeBookingModal();
       renderTimeline(); renderOrdersList(); renderDashboard(); renderFleetList();
+
+      const orderSync = await syncRecordToSupabase('orders', savedOrder);
+      const carSync = updatedCar ? await syncRecordToSupabase('cars', updatedCar) : { ok: true, skipped: true };
+      if ((!orderSync.skipped && !orderSync.ok) || (!carSync.skipped && !carSync.ok)) {
+        const errMsg = [orderSync.error, carSync.error].filter(Boolean).join('\n');
+        showCustomAlert("Cảnh Báo Đồng Bộ", "Đã lưu đơn trên máy nhưng chưa đồng bộ được lên Cloud:\n" + errMsg, "error");
+      }
     }
 
-    function updateOrderStatus(orderId, newStatus) {
+    async function updateOrderStatus(orderId, newStatus) {
       let orders = getOrders();
       let carToUpdate = null;
+      let updatedOrder = null;
       orders = orders.map(o => {
         if (o.id === orderId) {
           carToUpdate = o.carId;
           const updated = { ...o, status: newStatus };
           if (newStatus === 'Hoàn thành') updated.remaining = 0;
+          updatedOrder = updated;
           return updated;
         }
         return o;
       });
 
+      let updatedCar = null;
       if (carToUpdate) {
-        let cars = getCars();
-        cars = cars.map(c => {
+        let cars = getCars().map(c => {
           if (c.id === carToUpdate) {
-            if (newStatus === 'Đang thuê') return { ...c, status: 'Đang thuê' };
-            if (newStatus === 'Hoàn thành') return { ...c, status: 'Sẵn sàng' };
+            if (newStatus === 'Đang thuê') { updatedCar = { ...c, status: 'Đang thuê' }; return updatedCar; }
+            if (newStatus === 'Hoàn thành') { updatedCar = { ...c, status: 'Sẵn sàng' }; return updatedCar; }
           }
           return c;
         });
-        saveCars(cars);
+        saveCars(cars, { skipSync: true });
       }
-      saveOrders(orders);
+      saveOrders(orders, { skipSync: true });
       renderOrdersList(); renderTimeline(); renderDashboard(); renderFleetList();
+
+      if (updatedOrder) {
+        const orderSync = await syncRecordToSupabase('orders', updatedOrder);
+        const carSync = updatedCar ? await syncRecordToSupabase('cars', updatedCar) : { ok: true, skipped: true };
+        if ((!orderSync.skipped && !orderSync.ok) || (!carSync.skipped && !carSync.ok)) {
+          const errMsg = [orderSync.error, carSync.error].filter(Boolean).join('\n');
+          showCustomAlert("Cảnh Báo Đồng Bộ", "Đã cập nhật trên máy nhưng chưa đồng bộ được lên Cloud:\n" + errMsg, "error");
+        }
+      }
     }
 
     function deleteOrder(orderId) {
-      showCustomConfirm("Xác Nhận", "Bạn có chắc chắn muốn xóa đơn thuê này?", () => {
-        deleteOrderFromCloud(orderId);
+      showCustomConfirm("Xác Nhận", "Bạn có chắc chắn muốn xóa đơn thuê này?", async () => {
+        await deleteOrderFromCloud(orderId);
         renderOrdersList(); renderTimeline(); renderDashboard();
       });
     }
@@ -1606,7 +2095,7 @@
       if (search) {
         orders = orders.filter(o => {
           const car = cars.find(c => c.id === o.carId);
-          return o.customer.toLowerCase().includes(search) || o.phone.includes(search) || (car && car.name.toLowerCase().includes(search));
+          return (o.customer || '').toLowerCase().includes(search) || (o.phone || '').includes(search) || (car && (car.name || '').toLowerCase().includes(search));
         });
       }
       const container = document.getElementById('orders-list-container');
@@ -1629,12 +2118,12 @@
           <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-2 rounded-lg text-slate-600">
             <div><i class="fa-regular fa-calendar-check text-emerald-600"></i> Nhận: <span class="font-medium text-slate-800">${o.start} (${o.startTime || '08:00'})</span></div>
             <div><i class="fa-regular fa-calendar-xmark text-rose-600"></i> Trả: <span class="font-medium text-slate-800">${o.end} (${o.endTime || '20:00'})</span></div>
-            <div>Tổng tiền: <span class="font-bold text-slate-800">${o.total.toLocaleString()}đ</span></div>
-            <div>Cọc: <span class="font-bold text-blue-600">${o.deposit.toLocaleString()}đ</span></div>
+            <div>Tổng tiền: <span class="font-bold text-slate-800">${(Number(o.total) || 0).toLocaleString()}đ</span></div>
+            <div>Cọc: <span class="font-bold text-blue-600">${(Number(o.deposit) || 0).toLocaleString()}đ</span></div>
           </div>
           ${driverInfo}
           <div class="flex justify-between items-center pt-1 border-t border-slate-100 text-xs">
-            <div>Còn thu: <span class="font-extrabold ${o.remaining > 0 ? 'text-amber-600' : 'text-emerald-600'}">${o.remaining.toLocaleString()}đ</span></div>
+            <div>Còn thu: <span class="font-extrabold ${(Number(o.remaining) || 0) > 0 ? 'text-amber-600' : 'text-emerald-600'}">${(Number(o.remaining) || 0).toLocaleString()}đ</span></div>
             <div class="flex items-center gap-1.5">
               ${o.status === 'Cọc' ? `<button onclick="updateOrderStatus('${o.id}', 'Đang thuê')" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer"><i class="fa-solid fa-key"></i> Giao Xe</button>` : ''}
               ${o.status === 'Đang thuê' ? `<button onclick="updateOrderStatus('${o.id}', 'Hoàn thành')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer"><i class="fa-solid fa-circle-check"></i> Trả Xe</button>` : ''}
@@ -1657,12 +2146,12 @@
 
       let totalRevenue = 0, totalExpense = 0;
       orders.forEach(o => {
-        if (o.start.startsWith(monthStr) || o.end.startsWith(monthStr)) {
-          totalRevenue += o.total;
-          if (o.driverPay) totalExpense += o.driverPay;
+        if ((o.start || '').startsWith(monthStr) || (o.end || '').startsWith(monthStr)) {
+          totalRevenue += (Number(o.total) || 0);
+          if (o.driverPay) totalExpense += (Number(o.driverPay) || 0);
         }
       });
-      expenses.forEach(e => { if (e.date.startsWith(monthStr)) totalExpense += e.amount; });
+      expenses.forEach(e => { if ((e.date || '').startsWith(monthStr)) totalExpense += (Number(e.amount) || 0); });
 
       const netProfit = totalRevenue - totalExpense;
       const profitMargin = totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : 0;
@@ -1675,15 +2164,15 @@
       const dailyRevArr = new Array(daysInMonth).fill(0);
       const dailyExpArr = new Array(daysInMonth).fill(0);
       orders.forEach(o => {
-        if (o.start.startsWith(monthStr)) {
-          const day = parseInt(o.start.split('-')[2]);
+        if ((o.start || '').startsWith(monthStr)) {
+          const day = parseInt((o.start || '').split('-')[2]);
           if (day >= 1 && day <= daysInMonth) {
-            dailyRevArr[day - 1] += o.total;
-            if (o.driverPay) dailyExpArr[day - 1] += o.driverPay;
+            dailyRevArr[day - 1] += (Number(o.total) || 0);
+            if (o.driverPay) dailyExpArr[day - 1] += (Number(o.driverPay) || 0);
           }
         }
       });
-      expenses.forEach(e => { if (e.date.startsWith(monthStr)) { const day = parseInt(e.date.split('-')[2]); if (day >= 1 && day <= daysInMonth) dailyExpArr[day - 1] += e.amount; } });
+      expenses.forEach(e => { if ((e.date || '').startsWith(monthStr)) { const day = parseInt((e.date || '').split('-')[2]); if (day >= 1 && day <= daysInMonth) dailyExpArr[day - 1] += (Number(e.amount) || 0); } });
 
       const ctxDaily = document.getElementById('chart-daily').getContext('2d');
       if (dailyChart) dailyChart.destroy();
@@ -1696,8 +2185,8 @@
       }
 
       const catMap = { 'Lương & Hoa Hồng Tài Xế': 0 };
-      orders.forEach(o => { if ((o.start.startsWith(monthStr) || o.end.startsWith(monthStr)) && o.driverPay) catMap['Lương & Hoa Hồng Tài Xế'] += o.driverPay; });
-      expenses.filter(e => e.date.startsWith(monthStr)).forEach(e => catMap[e.category] = (catMap[e.category] || 0) + e.amount);
+      orders.forEach(o => { if (((o.start || '').startsWith(monthStr) || (o.end || '').startsWith(monthStr)) && o.driverPay) catMap['Lương & Hoa Hồng Tài Xế'] += (Number(o.driverPay) || 0); });
+      expenses.filter(e => (e.date || '').startsWith(monthStr)).forEach(e => catMap[e.category] = (catMap[e.category] || 0) + (Number(e.amount) || 0));
 
       const ctxExpense = document.getElementById('chart-expense').getContext('2d');
       if (expenseChart) expenseChart.destroy();
@@ -1714,11 +2203,11 @@
       tbody.innerHTML = cars.map(car => {
         let carDays = 0, carRevenue = 0;
         orders.filter(o => o.carId === car.id).forEach(o => {
-          if (o.start.startsWith(monthStr) || o.end.startsWith(monthStr)) { carDays += Math.max(1, Math.ceil((new Date(o.end) - new Date(o.start)) / (1000 * 60 * 60 * 24))); carRevenue += o.total; }
+          if ((o.start || '').startsWith(monthStr) || (o.end || '').startsWith(monthStr)) { carDays += Math.max(1, Math.ceil((new Date(o.end) - new Date(o.start)) / (1000 * 60 * 60 * 24))); carRevenue += (Number(o.total) || 0); }
         });
         let carExpense = 0;
-        orders.filter(o => o.carId === car.id && (o.start.startsWith(monthStr) || o.end.startsWith(monthStr))).forEach(o => carExpense += (o.driverPay || 0));
-        expenses.filter(e => e.carId === car.id && e.date.startsWith(monthStr)).forEach(e => carExpense += e.amount);
+        orders.filter(o => o.carId === car.id && ((o.start || '').startsWith(monthStr) || (o.end || '').startsWith(monthStr))).forEach(o => carExpense += (Number(o.driverPay) || 0));
+        expenses.filter(e => e.carId === car.id && (e.date || '').startsWith(monthStr)).forEach(e => carExpense += (Number(e.amount) || 0));
         const occupancy = ((carDays / daysInMonth) * 100).toFixed(0);
         return `<tr class="hover:bg-slate-50 transition">
           <td class="p-2.5 font-semibold text-slate-800"><div>${car.name}</div><div class="text-[10px] text-slate-400 font-mono">${car.plate}</div></td>
@@ -1732,25 +2221,44 @@
     }
 
     function openExpenseModal() {
+      const form = document.getElementById('expense-form');
+      if (form) form.reset();
       const cars = getCars();
-      document.getElementById('expense-car').innerHTML = cars.map(c => `<option value="${c.id}">${c.name} (${c.plate})</option>`).join('');
+      const carOptions = cars.map(c => `<option value="${c.id}">${c.name} (${c.plate})</option>`).join('');
+      document.getElementById('expense-car').innerHTML = carOptions + `<option value="">Chi phí chung (Không gán xe)</option>`;
       document.getElementById('expense-date').value = new Date().toISOString().split('T')[0];
       document.getElementById('modal-expense').classList.remove('hidden');
     }
     function closeExpenseModal() { document.getElementById('modal-expense').classList.add('hidden'); }
 
-    function saveExpense(e) {
+    async function saveExpense(e) {
       e.preventDefault();
       const category = document.getElementById('expense-category').value;
       const carId = document.getElementById('expense-car').value;
       const amount = parseFloat(document.getElementById('expense-amount').value) || 0;
       const date = document.getElementById('expense-date').value;
-      const notes = document.getElementById('expense-notes').value;
+      const notes = document.getElementById('expense-notes').value.trim();
+      if (amount <= 0 || !date) {
+        showCustomAlert("Thiếu Thông Tin", "Vui lòng nhập số tiền hợp lệ và chọn ngày chi!", "error");
+        return;
+      }
+      const newExpense = { id: 'exp-' + Date.now(), category, carId, amount, date, notes };
       let expenses = getExpenses();
-      expenses.unshift({ id: 'exp-' + Date.now(), category, carId, amount, date, notes });
-      saveExpenses(expenses);
+      expenses.unshift(newExpense);
+      saveExpenses(expenses, { skipSync: true });
+      const form = document.getElementById('expense-form');
+      if (form) form.reset();
       closeExpenseModal();
       renderExpensesList(); renderDashboard();
+
+      const syncRes = await syncRecordToSupabase('expenses', newExpense);
+      if (syncRes.ok) {
+        showCustomAlert("Thành Công", "Đã thêm khoản chi phí mới và đồng bộ lên Cloud!", "success");
+      } else if (syncRes.skipped) {
+        showCustomAlert("Thành Công", "Đã thêm khoản chi phí mới (lưu trên máy)!", "success");
+      } else {
+        showCustomAlert("Cảnh Báo Đồng Bộ", "Đã lưu chi phí trên máy nhưng chưa đồng bộ được lên Cloud:\n" + syncRes.error, "error");
+      }
     }
 
     function renderExpensesList() {
@@ -1759,12 +2267,12 @@
       const tbody = document.getElementById('expenses-tbody');
       if (expenses.length === 0) { tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Chưa có chi phí nào.</td></tr>`; return; }
       tbody.innerHTML = expenses.map(e => {
-        const car = cars.find(c => c.id === e.carId) || { name: 'Xe đã xóa', plate: '---' };
+        const car = e.carId ? (cars.find(c => c.id === e.carId) || { name: 'Xe đã xóa', plate: '---' }) : { name: 'Chi phí chung', plate: '-' };
         return `<tr class="hover:bg-slate-50">
-          <td class="p-2.5 text-slate-600 font-medium">${e.date}</td>
+          <td class="p-2.5 text-slate-600 font-medium">${e.date || '-'}</td>
           <td class="p-2.5 font-bold text-slate-800">${e.category}</td>
           <td class="p-2.5 text-slate-700">${car.name} <span class="text-slate-400 text-[10px]">(${car.plate})</span></td>
-          <td class="p-2.5 text-right font-bold text-rose-600">${e.amount.toLocaleString()}đ</td>
+          <td class="p-2.5 text-right font-bold text-rose-600">${(Number(e.amount) || 0).toLocaleString()}đ</td>
           <td class="p-2.5 text-slate-500">${e.notes || '-'}</td>
           <td class="p-2.5 text-center"><button onclick="deleteExpense('${e.id}')" class="text-rose-500 p-1 cursor-pointer"><i class="fa-solid fa-trash-can"></i></button></td>
         </tr>`;
@@ -1772,30 +2280,50 @@
     }
 
     function deleteExpense(expId) {
-      showCustomConfirm("Xác Nhận", "Bạn có chắc chắn muốn xóa khoản chi phí này?", () => {
-        deleteExpenseFromCloud(expId);
+      showCustomConfirm("Xác Nhận", "Bạn có chắc chắn muốn xóa khoản chi phí này?", async () => {
+        await deleteExpenseFromCloud(expId);
         renderExpensesList(); renderDashboard();
       });
     }
 
-    function openFleetModal() { document.getElementById('modal-fleet').classList.remove('hidden'); }
+    function openFleetModal() {
+      const form = document.getElementById('fleet-form');
+      if (form) form.reset();
+      document.getElementById('modal-fleet').classList.remove('hidden');
+    }
     function closeFleetModal() { document.getElementById('modal-fleet').classList.add('hidden'); }
 
-    function saveFleetCar(e) {
+    async function saveFleetCar(e) {
       e.preventDefault();
-      const name = document.getElementById('fleet-name').value;
-      const plate = document.getElementById('fleet-plate').value;
+      const name = document.getElementById('fleet-name').value.trim();
+      const plate = document.getElementById('fleet-plate').value.trim().toUpperCase();
       const price = parseFloat(document.getElementById('fleet-price').value) || 800000;
       const odoKm = parseInt(document.getElementById('fleet-odo').value) || 0;
-      const gpsDevice = document.getElementById('fleet-gps').value || 'GPS-VT01';
+      const gpsDevice = document.getElementById('fleet-gps').value.trim() || 'GPS-VT01';
       const inspectionDate = document.getElementById('fleet-inspection').value || '';
       const insuranceDate = document.getElementById('fleet-insurance').value || '';
+      if (!name || !plate) {
+        showCustomAlert("Thiếu Thông Tin", "Vui lòng nhập đầy đủ Tên xe và Biển số xe!", "error");
+        return;
+      }
 
+      const newCar = { id: 'car-' + Date.now(), name, plate, price, status: 'Sẵn sàng', odoKm, gpsDevice, inspectionDate, insuranceDate };
       let cars = getCars();
-      cars.push({ id: 'car-' + Date.now(), name, plate, price, status: 'Sẵn sàng', odoKm, gpsDevice, inspectionDate, insuranceDate });
-      saveCars(cars);
+      cars.push(newCar);
+      saveCars(cars, { skipSync: true });
+      const form = document.getElementById('fleet-form');
+      if (form) form.reset();
       closeFleetModal();
-      renderFleetList(); renderTimeline();
+      renderFleetList(); renderTimeline(); renderDashboard();
+
+      const syncRes = await syncRecordToSupabase('cars', newCar);
+      if (syncRes.ok) {
+        showCustomAlert("Thành Công", `Đã thêm xe [${name} - ${plate}] và đồng bộ lên Cloud!`, "success");
+      } else if (syncRes.skipped) {
+        showCustomAlert("Thành Công", `Đã thêm xe [${name} - ${plate}] (lưu trên máy)!`, "success");
+      } else {
+        showCustomAlert("Cảnh Báo Đồng Bộ", `Đã lưu xe [${name} - ${plate}] trên máy nhưng chưa đồng bộ được lên Cloud:\n` + syncRes.error, "error");
+      }
     }
 
     function renderFleetList() {
@@ -1812,7 +2340,7 @@
       } else if (filterStatus !== 'ALL') {
         cars = cars.filter(c => c.status === filterStatus);
       }
-      if (search) cars = cars.filter(c => c.name.toLowerCase().includes(search) || c.plate.toLowerCase().includes(search));
+      if (search) cars = cars.filter(c => (c.name || '').toLowerCase().includes(search) || (c.plate || '').toLowerCase().includes(search));
 
       const container = document.getElementById('fleet-container');
       if (cars.length === 0) { container.innerHTML = `<div class="bg-white p-8 text-center rounded-xl border border-slate-200 text-slate-400 text-xs col-span-full">Không tìm thấy xe nào.</div>`; return; }
@@ -1824,8 +2352,8 @@
             <div><span class="px-2 py-0.5 rounded text-[10px] font-bold status-trong">${car.status}</span></div>
           </div>
           <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-            <div>ODO: <span class="font-bold text-slate-800">${(car.odoKm || 0).toLocaleString()} km</span></div>
-            <div>Giá: <span class="font-bold text-emerald-600">${car.price.toLocaleString()}đ</span></div>
+            <div>ODO: <span class="font-bold text-slate-800">${(Number(car.odoKm) || 0).toLocaleString()} km</span></div>
+            <div>Giá: <span class="font-bold text-emerald-600">${(Number(car.price) || 0).toLocaleString()}đ</span></div>
           </div>
           <div class="flex gap-2 pt-1 border-t border-slate-100">
             <button onclick="openVehicleDetailModal('${car.id}')" class="flex-1 bg-blue-50 text-blue-700 py-1.5 rounded-lg text-xs font-bold cursor-pointer"><i class="fa-solid fa-eye"></i> Theo Dõi</button>
@@ -1836,9 +2364,9 @@
     }
 
     function deleteFleetCar(carId) {
-      showCustomConfirm("Xác Nhận", "Bạn có chắc chắn muốn xóa xe này khỏi hệ thống?", () => {
-        deleteCarFromCloud(carId);
-        renderFleetList(); renderTimeline();
+      showCustomConfirm("Xác Nhận", "Bạn có chắc chắn muốn xóa xe này khỏi hệ thống?", async () => {
+        await deleteCarFromCloud(carId);
+        renderFleetList(); renderTimeline(); renderDashboard();
       });
     }
 
@@ -1861,15 +2389,32 @@
 
     function closeVehicleDetailModal() { document.getElementById('modal-vehicle-detail').classList.add('hidden'); }
 
-    function updateVehicleTracking(e) {
+    async function updateVehicleTracking(e) {
       e.preventDefault();
       const carId = document.getElementById('detail-car-id').value;
       const newOdo = parseInt(document.getElementById('update-car-odo').value) || 0;
       const newInspection = document.getElementById('update-car-inspection').value;
       const newStatus = document.getElementById('update-car-status').value;
-      let cars = getCars().map(c => c.id === carId ? { ...c, odoKm: newOdo, inspectionDate: newInspection, status: newStatus } : c);
-      saveCars(cars); closeVehicleDetailModal(); renderFleetList(); renderTimeline();
-      showCustomAlert("Thành Công", "Cập nhật thông số thành công!", "success");
+      let updatedCar = null;
+      let cars = getCars().map(c => {
+        if (c.id === carId) {
+          updatedCar = { ...c, odoKm: newOdo, inspectionDate: newInspection, status: newStatus };
+          return updatedCar;
+        }
+        return c;
+      });
+      saveCars(cars, { skipSync: true });
+      closeVehicleDetailModal();
+      renderFleetList(); renderTimeline();
+
+      const syncRes = updatedCar ? await syncRecordToSupabase('cars', updatedCar) : { ok: false, skipped: true };
+      if (syncRes.ok) {
+        showCustomAlert("Thành Công", "Cập nhật thông số và đồng bộ lên Cloud thành công!", "success");
+      } else if (syncRes.skipped) {
+        showCustomAlert("Thành Công", "Cập nhật thông số thành công!", "success");
+      } else {
+        showCustomAlert("Cảnh Báo Đồng Bộ", "Đã cập nhật trên máy nhưng chưa đồng bộ được lên Cloud:\n" + syncRes.error, "error");
+      }
     }
 
     function exportCSV() {
@@ -1934,7 +2479,7 @@
       showCustomConfirm("Nạp Dữ Liệu Mẫu", "Bạn có muốn nạp lại bộ dữ liệu mẫu?", () => {
         saveCars(defaultCars); saveOrders(defaultOrders); saveExpenses([]);
         localStorage.setItem(KEY_INIT, 'true');
-        showCustomAlert("Thành Công", "Dã nạp lại dữ liệu mẫu!", "success", () => {
+        showCustomAlert("Thành Công", "Đã nạp lại dữ liệu mẫu!", "success", () => {
           toggleDataModal(); renderTimeline(); renderOrdersList(); renderDashboard(); renderFleetList();
         });
       });

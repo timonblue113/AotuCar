@@ -146,26 +146,79 @@ Deno.serve(async (req: Request) => {
       throw updateOrderErr;
     }
 
-    // 6. Tính ngày hết hạn mới và kích hoạt gói cho user trong bảng profiles
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("subscription_expires_at")
-      .eq("email", order.user_email)
-      .maybeSingle();
+    // 6. Tính ngày hết hạn mới và kích hoạt gói cho user trong bảng public.profiles (giữ nguyên các cột cũ)
+    const normalizedEmail = String(order.user_email || "").trim().toLowerCase();
+    let profile: { id: string; subscription_expires_at?: string | null; email?: string | null } | null = null;
+
+    if (order.user_id) {
+      const { data } = await supabase
+        .from("profiles")
+        .select("id, email, subscription_expires_at")
+        .eq("id", order.user_id)
+        .maybeSingle();
+      profile = data;
+    }
+
+    if (!profile && normalizedEmail) {
+      const { data } = await supabase
+        .from("profiles")
+        .select("id, email, subscription_expires_at")
+        .ilike("email", normalizedEmail)
+        .maybeSingle();
+      profile = data;
+    }
+
+    let targetUserId: string | null = profile?.id || order.user_id || null;
+    if (!targetUserId && normalizedEmail) {
+      const { data: rpcUserId, error: rpcErr } = await supabase.rpc("find_auth_user_id_by_email", {
+        p_email: normalizedEmail,
+      });
+      if (!rpcErr && rpcUserId) {
+        targetUserId = String(rpcUserId);
+      }
+    }
+
+    if (!targetUserId) {
+      throw new Error(`Could not resolve auth user UUID for email: ${normalizedEmail}`);
+    }
+
+    if (!profile) {
+      const { data } = await supabase
+        .from("profiles")
+        .select("id, email, subscription_expires_at")
+        .eq("id", targetUserId)
+        .maybeSingle();
+      profile = data;
+    }
 
     const currentExpiry = profile?.subscription_expires_at ? new Date(profile.subscription_expires_at) : null;
     const baseDate = currentExpiry && currentExpiry.getTime() > now.getTime() ? currentExpiry : now;
     const addDays = order.plan === "yearly" ? 365 : 30;
     const newExpiry = new Date(baseDate.getTime() + addDays * 24 * 60 * 60 * 1000);
 
-    const { error: profileErr } = await supabase.from("profiles").upsert({
-      id: order.user_email,
-      email: order.user_email,
-      subscription_active: true,
-      subscription_plan: order.plan,
-      subscription_expires_at: newExpiry.toISOString(),
-      updated_at: now.toISOString(),
-    });
+    const { error: profileErr } = profile
+      ? await supabase
+          .from("profiles")
+          .update({
+            email: profile.email || normalizedEmail,
+            subscription_active: true,
+            subscription_plan: order.plan,
+            subscription_expires_at: newExpiry.toISOString(),
+            updated_at: now.toISOString(),
+          })
+          .eq("id", targetUserId)
+      : await supabase.from("profiles").upsert(
+          {
+            id: targetUserId,
+            email: normalizedEmail,
+            trial_started_at: now.toISOString(),
+            subscription_active: true,
+            subscription_plan: order.plan,
+            subscription_expires_at: newExpiry.toISOString(),
+            updated_at: now.toISOString(),
+          },
+          { onConflict: "id" }
+        );
 
     if (profileErr) {
       throw profileErr;
